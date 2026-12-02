@@ -1,6 +1,32 @@
-# sam_manager
+# vision_manager
 
 **[English](README.md)** | **[繁體中文](doc/README.zh-TW.md)** | **[简体中文](doc/README.zh-CN.md)** | **[日本語](doc/README.ja.md)**
+
+> **Renamed from `sam_manager`.** The repository is now the core manager of the vision system. Code, ROS 2 package names (`sam_manager`, `sam_manager_msgs`) and the translated READMEs still use the old name until the rename issue lands; the sections below the role overview describe the segmentation service as it exists today.
+
+## Role in the vision system
+
+`vision_manager` is the **single scheduler** of the vision system ([ADR-0005](docs/adr/0005-manager-is-the-single-scheduler.md)). It manages:
+
+1. **Backend models** — which backend runs (SegGPT first; VRP-SAM, PerSAM-F, SAM 2 later), loaded behind `BackendInterface`.
+2. **The processing chain before output** — which modules run, in series or in parallel, before and after the backend: image preprocessing, post-processing, depth vision.
+
+Every step is a container image. The manager does not hold the processing code itself:
+
+```
+              ┌──────────────────────── vision_manager (schedules everything) ────────────────────────┐
+camera ──▶    │ preprocess modules ──▶ backend ──▶ post-process ──▶ depth module                      │ ──▶ output
+(RGB-D)       │ (serial / parallel)    (seggpt)                     (vision_depth)                    │
+              └───────────────────────────────────────────────────────────────────────────────────────┘
+                 images from vision_modules (pool)   own repos: seggpt, vision_depth
+vision_system pins the image version of every box and runs them together.
+```
+
+No middle layer sits between the manager and the backend for now: the only producer of backend input is the SAM-style visual prompt (reference image + mask).
+
+Prior art surveyed before implementation (Isaac ROS, Triton ensembles, Roboflow Inference, ROS 2 composition, …): [doc/prior-art.md](doc/prior-art.md).
+
+## Segmentation service (current code)
 
 ROS 2 service that wraps SAM-family promptable segmentation backends behind a stable interface. Given a target image plus a reference (image + mask) — either by name from a runtime prompt store or inline in the request — returns a binary mask describing the same object class the reference depicts.
 
@@ -19,7 +45,7 @@ The default backend is SegGPT (via `ycpss91255-lab/seggpt`'s Layer 2 Python API)
 `sam_manager` does **not** (these are application-layer responsibilities):
 
 - Classify objects. Only returns a mask; never returns "this is a pallet" or "this is a beam".
-- Process depth. RGB only.
+- Process depth itself. Depth runs in the `vision_depth` module, which the manager schedules; whether its 3D results go on this service's wire is an open question in ADR-0005.
 - Convert pixels to millimetres (px-to-mm reverse-engineering is fully deprecated; the standard path is `mask × depth → 3D` via `tf` projection or RANSAC plane fit in the application layer).
 - Compute geometry (distance, angle, plane fit).
 - Decide alignment / drive forks / navigate.
@@ -103,4 +129,7 @@ Apache-2.0. See [LICENSE](LICENSE).
 ## Companion repos
 
 - [`ycpss91255-lab/seggpt`](https://github.com/ycpss91255-lab/seggpt) — SegGPT backend, the first concrete implementation of `BackendInterface`. `sam_manager` imports its Layer 2 Python API (`from seggpt.api import SegGPTBackend`); it never imports backend code in the reverse direction.
-- [`ycpss91255-lab/base`](https://github.com/ycpss91255-lab/base) — Docker workspace template used by both repos.
+- [`ycpss91255-lab/vision_modules`](https://github.com/ycpss91255-lab/vision_modules) — pool of processing module containers (preprocessing first; ROS-provided, vendor, open source, state-of-the-art) that the manager schedules.
+- [`ycpss91255-lab/vision_depth`](https://github.com/ycpss91255-lab/vision_depth) — depth vision module (mask × depth → 3D, plane fit, distance / angle).
+- [`ycpss91255-lab/vision_system`](https://github.com/ycpss91255-lab/vision_system) — system repo: pins the image version of every part above; compose + `just` entry point.
+- [`ycpss91255-lab/base`](https://github.com/ycpss91255-lab/base) — Docker workspace template used by these repos.

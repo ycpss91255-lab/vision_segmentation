@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (repository renamed to vision_manager)
+
+- Repository renamed from `sam_manager` to `vision_manager`; it is now the core manager of the vision system. README gains a "Role in the vision system" section. Code and ROS 2 package names are unchanged for now.
+- `docs/adr/0005-manager-is-the-single-scheduler.md` (NEW) — the manager is the only scheduler of the chain (backend + modules before and after it); every processing step is a container image (pool in `vision_modules`, own code in `seggpt` / `vision_depth`).
+- `doc/prior-art.md` (NEW) — survey of Isaac ROS, Triton ensembles and Roboflow Inference; none adopted as-is.
+
 ### Added (Frontend Adapter — FastAPI)
 
 - `sam_manager/adapters/fastapi/app.py` (NEW) — `create_app(backend, confidence_threshold=0.3) -> FastAPI` factory exposing `POST /segment`. Multipart upload (`target` + `reference_images[]` + `reference_masks[]` + optional `confidence_threshold` form field) decoded via PIL into ndarrays, validated through Layer 1 + Layer 3, forwarded to `backend.infer`, then packed through Layer 5 ConfidenceGate.evaluate into a wire-realistic JSON response.
