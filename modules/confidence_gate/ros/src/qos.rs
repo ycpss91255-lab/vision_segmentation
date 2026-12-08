@@ -1,4 +1,4 @@
-//! QoS of a port, taken from parameters (doc/node-spec.md, "QoS").
+//! QoS of a port, taken from parameters (ros_node-rs doc/node-spec.md, "QoS").
 //!
 //! Port `<port>` of direction `<input|output>` reads the mandatory
 //! parameters `qos.<dir>.<port>.{reliability,durability,history,depth}`;

@@ -15,9 +15,9 @@ test_tools_image := "ghcr.io/ycpss91255-lab/test-tools:" + trim(read(justfile_di
 spec-image:
     docker build -q -t {{spec_image}} --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -f test/docker/Dockerfile.spec test/docker
 
-# test/bats/repo runs in the spec image with the repo mounted read-only;
-# extra args go to bats, e.g. `just test --filter schema`.
-# Repo specs (bats, in Docker), then each module's own `just test`
+# Repo specs (test/bats/repo, in the spec image with the repo mounted
+# read-only), then each module's own `just test`. Extra args go to bats,
+# e.g. `just test --filter schema`.
 [positional-arguments]
 test *args: spec-image
     #!/usr/bin/env bash
@@ -44,7 +44,8 @@ lint:
     done
     exit "$rc"
 
-# Repo structure test (#19: no sam_manager/Python, Rust `gate` CI) in the container
+# Old repo structure test, ported to test/bats/repo; kept until the CI round
+# because gate.yaml still runs it
 test-repo: image
     {{docker_run}} bash tests/repo_layout_test.sh /ws
 

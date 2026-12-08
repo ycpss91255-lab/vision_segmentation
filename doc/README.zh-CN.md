@@ -22,16 +22,16 @@
 | 部分 | 状态 |
 |---|---|
 | 纯 Rust 核心（`modules/confidence_gate/core/`，不依赖 ROS） | 完成，见 [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) |
-| ROS 2 外层、参数文件、调度器集成 | 等模板 ycpss91255-lab/ros_node-rs#1 与 ycpss91255-lab/vision_interfaces#1 |
+| 模块结构 `modules/confidence_gate/`（ROS 2 crate、参数文件与 schema、`module.toml`） | 完成；node 还不收发消息 |
+| node 行为、调度器集成 | 进行中（#21） |
 
 ## 开发
 
-所有构建与测试都在 Docker 内执行（dev 镜像 `docker/Dockerfile.dev`），主机上不安装任何东西。需要 `docker` 和 `just`。
+所有构建与测试都在 Docker 内执行（模块使用共享镜像 `ros_node-rs:main-rust-base`），主机上不安装任何东西。需要 `docker` 和 `just`。
 
 ```bash
-just test       # cargo test --workspace
-just lint       # cargo fmt --check、cargo clippy -D warnings
-just test-repo  # repo 结构测试（tests/repo_layout_test.sh）
+just test       # repo 规格测试（test/bats/repo），再跑各模块的 cargo test
+just lint       # 各模块：cargo fmt --check、cargo clippy -D warnings
 ```
 
 CI 的 `gate` job 执行同样三个命令。

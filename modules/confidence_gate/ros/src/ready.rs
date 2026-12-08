@@ -1,4 +1,4 @@
-//! Readiness report (doc/node-spec.md, "就緒與健康檢查").
+//! Readiness report (ros_node-rs doc/node-spec.md, "就緒與健康檢查").
 //!
 //! The node reports itself: at start it deletes its old ready file (one left
 //! by a container restart must not count as ready); once initialisation
@@ -8,7 +8,7 @@
 //!
 //! The ready file is `<dir>/<name>`: `<dir>` is `$ROS_NODE_READY_DIR`, or
 //! [`DEFAULT_DIR`] when unset; `<name>` is the node's full name without the
-//! leading `/`, other `/` replaced by `.` (`/t/ros_node` -> `t.ros_node`).
+//! leading `/`, other `/` replaced by `.` (`/t/confidence_gate` -> `t.confidence_gate`).
 //! This is a runtime convention, not a ROS parameter. Content:
 //! `<pid> <starttime>`, the start time being field 22 of /proc/<pid>/stat,
 //! so a PID reused by another process does not look ready.
@@ -45,7 +45,7 @@ fn dir_from(env: Option<OsString>) -> PathBuf {
     }
 }
 
-/// File name for a node full name: `/t/ros_node` -> `t.ros_node`.
+/// File name for a node full name: `/t/confidence_gate` -> `t.confidence_gate`.
 /// `None` for an empty name.
 pub fn file_name(node_full_name: &str) -> Option<String> {
     let name = node_full_name.strip_prefix('/').unwrap_or(node_full_name);
@@ -187,8 +187,8 @@ mod tests {
 
     #[test]
     fn file_name_rule() {
-        assert_eq!(file_name("/t/ros_node").as_deref(), Some("t.ros_node"));
-        assert_eq!(file_name("/ros_node").as_deref(), Some("ros_node"));
+        assert_eq!(file_name("/t/gate").as_deref(), Some("t.gate"));
+        assert_eq!(file_name("/gate").as_deref(), Some("gate"));
         assert_eq!(file_name("a/b/c").as_deref(), Some("a.b.c"));
         assert_eq!(file_name("/"), None);
         assert_eq!(file_name(""), None);

@@ -1,14 +1,14 @@
 //! Health check: `node_ready <node full name>` exits 0 when the node's
 //! ready file holds the PID of a live process with a matching start time,
 //! 1 otherwise, 2 on a usage error (-h / --help, no or several arguments,
-//! an empty name) (doc/node-spec.md, "就緒與健康檢查"). Reads local state
+//! an empty name) (ros_node-rs doc/node-spec.md, "就緒與健康檢查"). Reads local state
 //! only, no ROS graph query, so it is fast enough for a Docker healthcheck.
 
 use std::process::ExitCode;
 
 use confidence_gate_ros::ready;
 
-const USAGE: &str = "usage: node_ready <node full name>   (e.g. node_ready /vision/seggpt_rs)
+const USAGE: &str = "usage: node_ready <node full name>   (e.g. node_ready /vision/confidence_gate)
 Exit 0 when the node is ready, 1 when not, 2 on a usage error.
 Ready file: $ROS_NODE_READY_DIR (default /tmp/ros_node_ready)/<name without the leading /, / as .>";
 

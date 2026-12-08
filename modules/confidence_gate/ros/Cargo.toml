@@ -14,7 +14,7 @@ confidence_gate_core.workspace = true
 rclrs.workspace = true
 ros-env.workspace = true
 
-# The example node (ROS executable `ros2 run confidence_gate_ros confidence_gate`).
+# The node (ROS executable `ros2 run confidence_gate_ros confidence_gate`).
 [[bin]]
 name = "confidence_gate"
 path = "src/main.rs"
@@ -25,10 +25,9 @@ name = "node_ready"
 path = "src/bin/node_ready.rs"
 
 # cargo ament-build copies these directories to
-# share/confidence_gate_ros/{config,schema,launch}. config/ at the repo root also holds
-# base's component directories, so it is not installed as a whole:
-# share/config/ holds one symlink per top-level config/*.param.yaml (the
-# copy follows them), and the 07 spec fails when one is missing. A file
-# entry would land in share/confidence_gate_ros/ itself, not in config/.
+# share/confidence_gate_ros/{config,schema,launch}. share/config/ holds one
+# symlink per ../config/*.param.yaml (the copy follows them), the same
+# layout as the ros_node-rs template; a file entry would land in
+# share/confidence_gate_ros/ itself, not in config/.
 [package.metadata.ros]
 install_to_share = ["share/config", "../schema", "../launch"]

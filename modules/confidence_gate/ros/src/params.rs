@@ -1,4 +1,4 @@
-//! Parameter layers (doc/node-spec.md, "參數分層"): repo param file <
+//! Parameter layers (ros_node-rs doc/node-spec.md, "參數分層"): repo param file <
 //! deployment param file < `-p` at start.
 //!
 //! rcl alone does not give that order: with two `--params-file`, a value in
@@ -145,12 +145,12 @@ mod tests {
 
     /// The rule is passed on unchanged, prefix included. It still has no
     /// effect on the node: rclrs 0.8 only applies `-p` rules stored under
-    /// `/**` or the node's fully qualified name (doc/node-spec.md, 參數分層).
+    /// `/**` or the node's fully qualified name (ros_node-rs doc/node-spec.md, 參數分層).
     #[test]
     fn node_name_prefix_is_passed_on_unchanged() {
         assert_eq!(
-            rules(&["node", "--ros-args", "-p", "ros_node:processing.prefix:=X"]),
-            ["ros_node:processing.prefix:=X"]
+            rules(&["node", "--ros-args", "-p", "gate:processing.top_n:=X"]),
+            ["gate:processing.top_n:=X"]
         );
     }
 

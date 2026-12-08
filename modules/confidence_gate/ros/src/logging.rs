@@ -1,5 +1,5 @@
 //! Forwards `log` records to the node's ROS logger, so they reach rosout
-//! (doc/node-spec.md, "log"). The core logs through the `log` crate only;
+//! (ros_node-rs doc/node-spec.md, "log"). The core logs through the `log` crate only;
 //! install the forwarder once, right after the node is created:
 //!
 //! ```ignore

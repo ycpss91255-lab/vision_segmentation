@@ -1,4 +1,4 @@
-//! Topic names of a node's ports, taken from parameters (doc/node-spec.md,
+//! Topic names of a node's ports, taken from parameters (ros_node-rs doc/node-spec.md,
 //! "topic 名稱覆蓋").
 //!
 //! The name of port `<port>` is the mandatory parameter

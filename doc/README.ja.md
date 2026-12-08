@@ -22,16 +22,16 @@ pipeline 内の位置：**セグメンテーションバックエンド（`seggp
 | 部分 | 状態 |
 |---|---|
 | 純 Rust コア（`modules/confidence_gate/core/`、ROS 非依存） | 完了。[modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) を参照 |
-| ROS 2 ラッパー、パラメータファイル、スケジューラ統合 | テンプレート ycpss91255-lab/ros_node-rs#1 と ycpss91255-lab/vision_interfaces#1 待ち |
+| モジュール構成 `modules/confidence_gate/`（ROS 2 crate、パラメータファイルと schema、`module.toml`） | 完了。node はまだメッセージを送受信しない |
+| node の動作、スケジューラ統合 | 進行中（#21） |
 
 ## 開発
 
-ビルドとテストはすべて Docker 内で実行します（dev イメージ `docker/Dockerfile.dev`）。ホストには何もインストールしません。`docker` と `just` が必要です。
+ビルドとテストはすべて Docker 内で実行します（モジュールは共有イメージ `ros_node-rs:main-rust-base` を使用）。ホストには何もインストールしません。`docker` と `just` が必要です。
 
 ```bash
-just test       # cargo test --workspace
-just lint       # cargo fmt --check、cargo clippy -D warnings
-just test-repo  # repo 構造テスト（tests/repo_layout_test.sh）
+just test       # repo 仕様テスト（test/bats/repo）、続いて各モジュールの cargo test
+just lint       # 各モジュール：cargo fmt --check、cargo clippy -D warnings
 ```
 
 CI の `gate` job が同じ 3 つのコマンドを実行します。

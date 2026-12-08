@@ -22,16 +22,16 @@ Behaviour, parameters, RLE format and errors are described in [modules/confidenc
 | Part | State |
 |---|---|
 | Pure-Rust core (`modules/confidence_gate/core/`, no ROS dependency) | done — see [modules/confidence_gate/core/README.md](modules/confidence_gate/core/README.md) |
-| ROS 2 wrapper, parameter file, scheduler integration | waiting on the template ycpss91255-lab/ros_node-rs#1 and ycpss91255-lab/vision_interfaces#1 |
+| Module layout `modules/confidence_gate/` (ROS 2 crate, parameter file + schema, `module.toml`) | done; the node does not handle messages yet |
+| Node behaviour, scheduler integration | in progress (#21) |
 
 ## Development
 
-All builds and tests run inside Docker (dev image `docker/Dockerfile.dev`); nothing is installed on the host. Requires `docker` and `just`.
+All builds and tests run inside Docker (modules use the shared image `ros_node-rs:main-rust-base`); nothing is installed on the host. Requires `docker` and `just`.
 
 ```bash
-just test       # cargo test --workspace
-just lint       # cargo fmt --check, cargo clippy -D warnings
-just test-repo  # repo layout test (tests/repo_layout_test.sh)
+just test       # repo specs (test/bats/repo), then each module's cargo test
+just lint       # each module: cargo fmt --check, cargo clippy -D warnings
 ```
 
 CI runs the same three commands in the `gate` job.

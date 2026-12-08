@@ -1,6 +1,6 @@
 //! confidence_gate_ros::logging throttles forwarded `log` records per call site
 //! (record file + line): at most one record per site per second, whatever
-//! the level (doc/node-spec.md, "log": repeated messages are throttled).
+//! the level (ros_node-rs doc/node-spec.md, "log": repeated messages are throttled).
 //!
 //! The forwarding decision is a plain struct with an injected clock:
 //!   `Throttle::new(period)` and

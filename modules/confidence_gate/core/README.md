@@ -2,7 +2,7 @@
 
 confidence gate 的純 Rust 核心（ycpss91255-lab/vision_segmentation#21），不依賴 ROS（D9）。
 放在分割後端（seggpt-rs）之後：過濾物體，並替留下來的每個物體補上 `rle` 與 `bbox`。
-ROS 2 外層、參數檔與排程器整合會在範本 ycpss91255-lab/ros_node-rs#1 完成後加入。
+ROS 2 外層在 [`../ros/`](../ros/)（crate `confidence_gate_ros`），參數檔在 [`../config/confidence_gate.param.yaml`](../config/confidence_gate.param.yaml)。
 
 ## 輸入與輸出
 
@@ -26,10 +26,12 @@ RLE 字串格式為暫定，需與 ycpss91255-lab/vision_interfaces#1 的 `Insta
 
 ## 參數
 
-| 參數 | 型別 | 限制 | 預設值 |
-|---|---|---|---|
-| `threshold` | f32 | 0 到 1（含），不可為 NaN | 只放在 `config/<node>.param.yaml`（D50），範本完成後加入 |
-| `selection` | `All`／`Best`／`TopN(n)` | `n` 至少為 1 | 全部（`All`，D38），同上只放在參數檔 |
+| 核心參數 | 參數檔中的名稱 | 型別 | 限制 | 預設值 |
+|---|---|---|---|---|
+| `threshold` | `processing.confidence_threshold` | f32 | 0 到 1（含），不可為 NaN | `0.0`（不過濾） |
+| `selection` | `processing.selection`（`all`／`best`／`top_n`）、`processing.top_n` | `All`／`Best`／`TopN(n)` | `n` 至少為 1 | `all`（D38）；`top_n` 為 `1` |
+
+預設值只放在參數檔 [`../config/confidence_gate.param.yaml`](../config/confidence_gate.param.yaml)（D50），限制同時寫在 [`../schema/confidence_gate.schema.json`](../schema/confidence_gate.schema.json)。
 
 核心程式不寫預設值；`GateConfig::new` 驗證參數，違反時回傳 `ConfigError`。
 
@@ -42,9 +44,9 @@ RLE 字串格式為暫定，需與 ycpss91255-lab/vision_interfaces#1 的 `Insta
 
 ## 開發
 
-所有建置與測試都在 Docker 內執行（映像 `docker/Dockerfile.dev`：rust + clippy + rustfmt）：
+所有建置與測試都在 Docker 內執行（模組映像 [`../Dockerfile`](../Dockerfile)，即共用映像 `ros_node-rs:main-rust-base`）。在 `modules/confidence_gate/` 執行：
 
 ```bash
-just test   # cargo test --workspace
+just test   # cargo test --workspace（core 與 ros）
 just lint   # cargo fmt --check、cargo clippy -D warnings
 ```

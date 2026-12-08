@@ -22,16 +22,16 @@
 | 部分 | 狀態 |
 |---|---|
 | 純 Rust 核心（`modules/confidence_gate/core/`，不依賴 ROS） | 完成，見 [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) |
-| ROS 2 外層、參數檔、排程器整合 | 等範本 ycpss91255-lab/ros_node-rs#1 與 ycpss91255-lab/vision_interfaces#1 |
+| 模組結構 `modules/confidence_gate/`（ROS 2 crate、參數檔與 schema、`module.toml`） | 完成；node 還不收發訊息 |
+| node 行為、排程器整合 | 進行中（#21） |
 
 ## 開發
 
-所有建置與測試都在 Docker 內執行（dev 映像 `docker/Dockerfile.dev`），主機上不安裝任何東西。需要 `docker` 和 `just`。
+所有建置與測試都在 Docker 內執行（模組使用共用映像 `ros_node-rs:main-rust-base`），主機上不安裝任何東西。需要 `docker` 和 `just`。
 
 ```bash
-just test       # cargo test --workspace
-just lint       # cargo fmt --check、cargo clippy -D warnings
-just test-repo  # repo 結構測試（tests/repo_layout_test.sh）
+just test       # repo 規格測試（test/bats/repo），再跑各模組的 cargo test
+just lint       # 各模組：cargo fmt --check、cargo clippy -D warnings
 ```
 
 CI 的 `gate` job 執行同樣三個指令。
