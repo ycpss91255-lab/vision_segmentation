@@ -33,3 +33,40 @@ vs_fail() {
   echo "$*"
   false
 }
+
+# --- CI workflow helpers (ci.bats, build_matrix.bats) --------------------------
+
+WF_DIR="${VS_SRC}/.github/workflows"
+MAIN_WF="${WF_DIR}/main.yaml"
+
+# Workflow files under .github/workflows, one path per line.
+vs_workflow_files() {
+  find "${WF_DIR}" -maxdepth 1 -type f \( -name '*.yaml' -o -name '*.yml' \) 2>/dev/null | sort
+}
+
+# yq selector: jobs that call base's reusable build-worker.
+BUILD_WORKER_SEL='.jobs | to_entries | map(select((.value.uses // "") | test("^ycpss91255-lab/base/\\.github/workflows/build-worker\\.ya?ml@")))'
+
+# Job ids (one per line) of <file> that call base's build-worker.
+vs_build_worker_jobs() {
+  yq "${BUILD_WORKER_SEL} | .[].key" "$1"
+}
+
+# Events (one per line) of a workflow's `on:` (string, list or map).
+vs_workflow_events() {
+  yq '.on | ((select(tag == "!!str") | .), (select(tag == "!!seq") | .[]), (select(tag == "!!map") | keys | .[]))' "$1"
+}
+
+# Collapse whitespace inside ${{ ... }} so `${{x}}` == `${{ x }}`.
+vs_norm_expr() {
+  sed -E 's/\$\{\{[[:space:]]*/${{ /g; s/[[:space:]]*\}\}/ }}/g; s/^[[:space:]]+//; s/[[:space:]]+$//'
+}
+
+# Module names: directories under modules/ that hold a module.toml, sorted.
+vs_modules() {
+  local f
+  for f in "${VS_SRC}"/modules/*/module.toml; do
+    [ -f "${f}" ] || continue
+    basename "$(dirname "${f}")"
+  done | sort
+}
