@@ -6,7 +6,7 @@
 //! No parameter defaults live here (D50): defaults belong only in
 //! `config/<node>.param.yaml`, so `GateConfig` deliberately has no `Default`.
 //!
-//! RED stage: only types and signatures exist; bodies are `todo!()`.
+//! GREEN stage: minimal implementation.
 
 /// Binary mask, row-major, `data.len() == width * height`; non-zero = foreground.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,21 +26,24 @@ pub enum MaskError {
 impl Mask {
     /// Builds a mask, rejecting data whose length is not `width * height`.
     pub fn new(width: u32, height: u32, data: Vec<u8>) -> Result<Mask, MaskError> {
-        let _ = (width, height, data);
-        todo!("Mask::new")
+        let expected = (width as usize).saturating_mul(height as usize);
+        if data.len() != expected {
+            return Err(MaskError::DataLengthMismatch { expected, actual: data.len() });
+        }
+        Ok(Mask { width, height, data })
     }
 
     pub fn width(&self) -> u32 {
-        todo!("Mask::width")
+        self.width
     }
 
     pub fn height(&self) -> u32 {
-        todo!("Mask::height")
+        self.height
     }
 
     /// Row-major pixel data.
     pub fn data(&self) -> &[u8] {
-        todo!("Mask::data")
+        &self.data
     }
 }
 
@@ -104,40 +107,120 @@ pub struct GateConfig {
 impl GateConfig {
     /// Validates: threshold in `[0, 1]` (not NaN), `TopN(n)` needs `n >= 1`.
     pub fn new(threshold: f32, selection: Selection) -> Result<GateConfig, ConfigError> {
-        let _ = (threshold, selection);
-        todo!("GateConfig::new")
+        if !(0.0..=1.0).contains(&threshold) {
+            return Err(ConfigError::ThresholdOutOfRange);
+        }
+        if selection == Selection::TopN(0) {
+            return Err(ConfigError::ZeroTopN);
+        }
+        Ok(GateConfig { threshold, selection })
     }
 
     pub fn threshold(&self) -> f32 {
-        todo!("GateConfig::threshold")
+        self.threshold
     }
 
     pub fn selection(&self) -> Selection {
-        todo!("GateConfig::selection")
+        self.selection
     }
 }
 
 /// Removes instances with `confidence < threshold` or NaN confidence (no error), applies the selection,
 /// and fills `rle` and `bbox` of every instance returned.
 pub fn gate(config: &GateConfig, instances: Vec<Instance>) -> Vec<Instance> {
-    let _ = (config, instances);
-    todo!("gate")
+    // `>=` is false for NaN, so NaN confidence is dropped too.
+    let mut kept: Vec<Instance> = instances
+        .into_iter()
+        .filter(|i| i.confidence >= config.threshold)
+        .collect();
+
+    let limit = match config.selection {
+        Selection::All => None,
+        Selection::Best => Some(1),
+        Selection::TopN(n) => Some(n as usize),
+    };
+    if let Some(n) = limit {
+        kept.sort_by(|a, b| {
+            b.confidence
+                .total_cmp(&a.confidence)
+                .then(a.instance_id.cmp(&b.instance_id))
+        });
+        kept.truncate(n);
+    }
+
+    for i in &mut kept {
+        i.rle = rle_to_coco_string(&encode_rle(&i.mask));
+        i.bbox = bbox(&i.mask);
+    }
+    kept
 }
 
 /// COCO RLE of a mask (column-major, starts with a background run).
 pub fn encode_rle(mask: &Mask) -> Rle {
-    let _ = mask;
-    todo!("encode_rle")
+    let (w, h) = (mask.width as usize, mask.height as usize);
+    let mut counts = Vec::new();
+    let mut current = false; // background first
+    let mut run: u32 = 0;
+    for x in 0..w {
+        for y in 0..h {
+            let fg = mask.data[y * w + x] != 0;
+            if fg != current {
+                counts.push(run);
+                run = 0;
+                current = fg;
+            }
+            run += 1;
+        }
+    }
+    counts.push(run);
+    Rle { size: [mask.height, mask.width], counts }
 }
 
 /// COCO compressed `counts` string (pycocotools `rleToString`).
 pub fn rle_to_coco_string(rle: &Rle) -> String {
-    let _ = rle;
-    todo!("rle_to_coco_string")
+    let mut s = String::new();
+    for (i, &count) in rle.counts.iter().enumerate() {
+        let mut x = count as i64;
+        if i > 2 {
+            x -= rle.counts[i - 2] as i64;
+        }
+        loop {
+            let mut c = (x & 0x1f) as u8;
+            x >>= 5;
+            let more = if c & 0x10 != 0 { x != -1 } else { x != 0 };
+            if more {
+                c |= 0x20;
+            }
+            s.push((c + 48) as char);
+            if !more {
+                break;
+            }
+        }
+    }
+    s
 }
 
 /// Tight bounding box of the foreground; (0, 0, 0, 0) when there is none.
 pub fn bbox(mask: &Mask) -> BBox {
-    let _ = mask;
-    todo!("bbox")
+    let w = mask.width as usize;
+    let mut extent: Option<(u32, u32, u32, u32)> = None; // (x0, y0, x1, y1)
+    for (idx, &v) in mask.data.iter().enumerate() {
+        if v == 0 {
+            continue;
+        }
+        let (x, y) = ((idx % w) as u32, (idx / w) as u32);
+        extent = Some(match extent {
+            None => (x, y, x, y),
+            Some((x0, y0, x1, y1)) => (x0.min(x), y0.min(y), x1.max(x), y1.max(y)),
+        });
+    }
+    match extent {
+        None => BBox { x_offset: 0, y_offset: 0, width: 0, height: 0 },
+        Some((x0, y0, x1, y1)) => BBox {
+            x_offset: x0,
+            y_offset: y0,
+            width: x1 - x0 + 1,
+            height: y1 - y0 + 1,
+        },
+    }
 }
