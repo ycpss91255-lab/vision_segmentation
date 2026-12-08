@@ -65,7 +65,7 @@ fn push_varint(s: &mut String, mut x: i64) {
     loop {
         let mut c = (x & DATA_MASK) as u8;
         x >>= DATA_BITS; // arithmetic shift: keeps the sign
-        // Done once the remaining bits are just the sign extension of `c`.
+                         // Done once the remaining bits are just the sign extension of `c`.
         let more = if c & SIGN_BIT != 0 { x != -1 } else { x != 0 };
         if more {
             c |= MORE_BIT;

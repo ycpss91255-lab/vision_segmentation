@@ -21,7 +21,10 @@ fn error_types_implement_std_error() {
 #[test]
 fn mask_error_message_contains_expected_and_actual() {
     // Distinctive numbers so they cannot appear by accident.
-    let e = MaskError::DataLengthMismatch { expected: 12, actual: 7 };
+    let e = MaskError::DataLengthMismatch {
+        expected: 12,
+        actual: 7,
+    };
     let msg = e.to_string();
     assert!(msg.contains("12"), "missing expected length: {msg:?}");
     assert!(msg.contains('7'), "missing actual length: {msg:?}");
@@ -31,7 +34,10 @@ fn mask_error_message_contains_expected_and_actual() {
 fn threshold_error_message_explains_range() {
     let msg = lower(&ConfigError::ThresholdOutOfRange);
     assert!(msg.contains("threshold"), "{msg:?}");
-    assert!(msg.contains('0') && msg.contains('1'), "missing valid range [0, 1]: {msg:?}");
+    assert!(
+        msg.contains('0') && msg.contains('1'),
+        "missing valid range [0, 1]: {msg:?}"
+    );
 }
 
 #[test]
@@ -66,5 +72,8 @@ fn gate_config_error_converts_to_boxed_error() {
         Ok(GateConfig::new(0.5, Selection::TopN(0))?)
     }
     let e = build().unwrap_err();
-    assert_eq!(e.downcast_ref::<ConfigError>(), Some(&ConfigError::ZeroTopN));
+    assert_eq!(
+        e.downcast_ref::<ConfigError>(),
+        Some(&ConfigError::ZeroTopN)
+    );
 }

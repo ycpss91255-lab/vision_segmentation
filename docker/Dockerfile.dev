@@ -1,0 +1,4 @@
+# Dev/test image for the pure-Rust core until the ros_node-rs template image
+# lands. Tools are installed inside the image only, never on the host.
+FROM rust:1-bookworm
+RUN rustup component add clippy rustfmt

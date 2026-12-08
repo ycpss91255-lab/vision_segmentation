@@ -17,7 +17,10 @@
 use confidence_gate_core::{encode_rle, rle_to_coco_string, Mask, Rle};
 
 fn rle(h: u32, w: u32, counts: &[u32]) -> Rle {
-    Rle { size: [h, w], counts: counts.to_vec() }
+    Rle {
+        size: [h, w],
+        counts: counts.to_vec(),
+    }
 }
 
 // ---------- encode_rle ----------
@@ -91,9 +94,18 @@ fn encode_3x3_mask() {
 #[test]
 fn encode_zero_sized_masks_do_not_panic() {
     // pycocotools rleEncode on zero pixels emits one empty background run.
-    assert_eq!(encode_rle(&Mask::new(0, 0, vec![]).unwrap()), rle(0, 0, &[0]));
-    assert_eq!(encode_rle(&Mask::new(4, 0, vec![]).unwrap()), rle(0, 4, &[0]));
-    assert_eq!(encode_rle(&Mask::new(0, 4, vec![]).unwrap()), rle(4, 0, &[0]));
+    assert_eq!(
+        encode_rle(&Mask::new(0, 0, vec![]).unwrap()),
+        rle(0, 0, &[0])
+    );
+    assert_eq!(
+        encode_rle(&Mask::new(4, 0, vec![]).unwrap()),
+        rle(0, 4, &[0])
+    );
+    assert_eq!(
+        encode_rle(&Mask::new(0, 4, vec![]).unwrap()),
+        rle(4, 0, &[0])
+    );
 }
 
 #[test]

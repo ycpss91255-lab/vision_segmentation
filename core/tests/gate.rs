@@ -41,17 +41,38 @@ fn first_slice_one_instance_above_threshold_passes_with_rle_and_bbox() {
     assert_eq!(o.confidence, 0.9);
     assert_eq!(o.mask, mask_3x2());
     assert_eq!(o.rle, "2111");
-    assert_eq!(o.bbox, BBox { x_offset: 1, y_offset: 0, width: 2, height: 2 });
+    assert_eq!(
+        o.bbox,
+        BBox {
+            x_offset: 1,
+            y_offset: 0,
+            width: 2,
+            height: 2
+        }
+    );
 }
 
 #[test]
 fn stale_rle_and_bbox_are_overwritten() {
     let mut i = inst(1, 0.9);
     i.rle = "garbage".to_string();
-    i.bbox = BBox { x_offset: 9, y_offset: 9, width: 9, height: 9 };
+    i.bbox = BBox {
+        x_offset: 9,
+        y_offset: 9,
+        width: 9,
+        height: 9,
+    };
     let out = gate(&cfg(0.5, Selection::All), vec![i]);
     assert_eq!(out[0].rle, "2111");
-    assert_eq!(out[0].bbox, BBox { x_offset: 1, y_offset: 0, width: 2, height: 2 });
+    assert_eq!(
+        out[0].bbox,
+        BBox {
+            x_offset: 1,
+            y_offset: 0,
+            width: 2,
+            height: 2
+        }
+    );
 }
 
 // ---------- threshold ----------
@@ -86,7 +107,10 @@ fn threshold_zero_keeps_zero_confidence() {
 
 #[test]
 fn threshold_one_keeps_only_full_confidence() {
-    let out = gate(&cfg(1.0, Selection::All), vec![inst(1, 0.999), inst(2, 1.0)]);
+    let out = gate(
+        &cfg(1.0, Selection::All),
+        vec![inst(1, 0.999), inst(2, 1.0)],
+    );
     assert_eq!(ids(&out), vec![2]);
 }
 
@@ -115,7 +139,15 @@ fn best_returns_single_most_confident() {
     let out = gate(&cfg(0.5, Selection::Best), input);
     assert_eq!(ids(&out), vec![2]);
     assert_eq!(out[0].rle, "2111");
-    assert_eq!(out[0].bbox, BBox { x_offset: 1, y_offset: 0, width: 2, height: 2 });
+    assert_eq!(
+        out[0].bbox,
+        BBox {
+            x_offset: 1,
+            y_offset: 0,
+            width: 2,
+            height: 2
+        }
+    );
 }
 
 #[test]
@@ -134,7 +166,10 @@ fn best_with_nothing_above_threshold_is_empty() {
 #[test]
 fn best_ignores_higher_confidence_that_was_filtered() {
     // Threshold applies before selection; nothing to "steal" from below.
-    let out = gate(&cfg(0.5, Selection::Best), vec![inst(1, 0.3), inst(2, 0.55)]);
+    let out = gate(
+        &cfg(0.5, Selection::Best),
+        vec![inst(1, 0.3), inst(2, 0.55)],
+    );
     assert_eq!(ids(&out), vec![2]);
 }
 
@@ -174,7 +209,15 @@ fn top_n_fills_rle_and_bbox_on_every_output() {
     let out = gate(&cfg(0.5, Selection::TopN(2)), input);
     for o in &out {
         assert_eq!(o.rle, "2111");
-        assert_eq!(o.bbox, BBox { x_offset: 1, y_offset: 0, width: 2, height: 2 });
+        assert_eq!(
+            o.bbox,
+            BBox {
+                x_offset: 1,
+                y_offset: 0,
+                width: 2,
+                height: 2
+            }
+        );
     }
 }
 
@@ -187,7 +230,12 @@ fn empty_mask_instance_is_kept_with_zero_bbox_and_background_rle() {
         confidence: 0.9,
         mask: Mask::new(3, 2, vec![0; 6]).unwrap(),
         rle: String::new(),
-        bbox: BBox { x_offset: 5, y_offset: 5, width: 5, height: 5 },
+        bbox: BBox {
+            x_offset: 5,
+            y_offset: 5,
+            width: 5,
+            height: 5,
+        },
     };
     let out = gate(&cfg(0.5, Selection::All), vec![i]);
     assert_eq!(out.len(), 1);

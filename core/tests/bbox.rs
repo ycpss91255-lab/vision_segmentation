@@ -4,7 +4,12 @@
 use confidence_gate_core::{bbox, BBox, Mask};
 
 fn b(x_offset: u32, y_offset: u32, width: u32, height: u32) -> BBox {
-    BBox { x_offset, y_offset, width, height }
+    BBox {
+        x_offset,
+        y_offset,
+        width,
+        height,
+    }
 }
 
 #[test]

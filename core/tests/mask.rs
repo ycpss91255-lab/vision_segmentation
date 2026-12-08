@@ -14,7 +14,10 @@ fn new_accepts_matching_length_and_keeps_fields() {
 fn new_rejects_too_short_data() {
     assert_eq!(
         Mask::new(2, 2, vec![0; 3]),
-        Err(MaskError::DataLengthMismatch { expected: 4, actual: 3 })
+        Err(MaskError::DataLengthMismatch {
+            expected: 4,
+            actual: 3
+        })
     );
 }
 
@@ -22,7 +25,10 @@ fn new_rejects_too_short_data() {
 fn new_rejects_too_long_data() {
     assert_eq!(
         Mask::new(2, 2, vec![0; 5]),
-        Err(MaskError::DataLengthMismatch { expected: 4, actual: 5 })
+        Err(MaskError::DataLengthMismatch {
+            expected: 4,
+            actual: 5
+        })
     );
 }
 
@@ -32,7 +38,10 @@ fn new_rejects_huge_dimensions_without_panicking() {
     let expected = (u32::MAX as usize) * (u32::MAX as usize);
     assert_eq!(
         Mask::new(u32::MAX, u32::MAX, vec![]),
-        Err(MaskError::DataLengthMismatch { expected, actual: 0 })
+        Err(MaskError::DataLengthMismatch {
+            expected,
+            actual: 0
+        })
     );
 }
 
@@ -47,6 +56,9 @@ fn new_accepts_zero_sized_masks() {
 fn new_rejects_data_for_zero_sized_mask() {
     assert_eq!(
         Mask::new(0, 0, vec![1]),
-        Err(MaskError::DataLengthMismatch { expected: 0, actual: 1 })
+        Err(MaskError::DataLengthMismatch {
+            expected: 0,
+            actual: 1
+        })
     );
 }
