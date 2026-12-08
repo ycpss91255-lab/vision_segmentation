@@ -9,6 +9,7 @@
 #   2. `on:` has pull_request, merge_group and push, push.branches includes main
 #   3. the gate job's steps run `just test`, `just lint` and `just test-ci`
 #   4. the gate job does not use a ros:humble container (Docker is up to just)
+#   5. every workflow in .github/workflows listens to merge_group (merge queue)
 #
 # The YAML reader is deliberately small: block-style mappings with space
 # indentation, as written in this repo. Output is TAP-like; exit 1 on failure.
@@ -73,7 +74,8 @@ if [[ ! -f "$WF" ]]; then
     for d in "job id gate with name gate" \
         "on: pull_request" "on: merge_group" "on: push" "on.push.branches includes main" \
         "gate steps run just test" "gate steps run just lint" "gate steps run just test-ci" \
-        "gate job does not use a ros:humble container"; do
+        "gate job does not use a ros:humble container" \
+        "every workflow listens to merge_group"; do
         not_ok "$d" "skipped: gate.yaml missing"
     done
     echo "# $failed of $n failed"
@@ -115,6 +117,23 @@ check "gate steps run just test-ci" runs_just test-ci
 
 no_ros_container() { test -n "$gate" && ! grep -q 'ros:humble' <<<"$gate"; }
 check "gate job does not use a ros:humble container" no_ros_container
+
+# A required check from any workflow blocks the merge queue unless that
+# workflow also runs on merge_group, so every workflow must listen to it.
+missing_mg=()
+for f in "$1"/.github/workflows/*.yml "$1"/.github/workflows/*.yaml; do
+    [[ -f "$f" ]] || continue
+    f_on=$(nocomment <"$f" | child_block on)
+    if ! child_block merge_group < <(body <<<"$f_on") >/dev/null \
+        && ! tokens < <(head -n 1 <<<"$f_on") | grep -qx merge_group; then
+        missing_mg+=("${f##*/}")
+    fi
+done
+if [[ ${#missing_mg[@]} -eq 0 ]]; then
+    ok "every workflow listens to merge_group"
+else
+    not_ok "every workflow listens to merge_group" "missing in: ${missing_mg[*]}"
+fi
 
 echo "# $failed of $n failed"
 [[ $failed -eq 0 ]]
