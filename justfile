@@ -1,11 +1,5 @@
 # All builds and tests run inside Docker (workspace rules). CARGO_HOME and
 # target/ stay inside the repo (both gitignored).
-dev_image := "vision_segmentation-dev"
-docker_run := "docker run --rm -u $(id -u):$(id -g) -v \"" + justfile_directory() + "\":/ws -w /ws -e CARGO_HOME=/ws/.cargo-home " + dev_image
-
-# Build the dev image (rust + clippy + rustfmt)
-image:
-    docker build -q -t {{dev_image}} -f docker/Dockerfile.dev docker
 
 # Spec image for test/bats/repo: test-tools of the .base version + PyYAML/jsonschema.
 spec_image := "vision_segmentation-spec"
@@ -32,23 +26,24 @@ test *args: spec-image
     done
     exit "$rc"
 
-# Each module's own `just lint` (fmt --check + clippy -D warnings, in Docker)
-lint:
+# No parameter default in code (script/lint/param_no_default.sh on every
+# module's core and ros, in the spec image), then each module's own
+# `just lint` (fmt --check + clippy -D warnings, in Docker)
+lint: spec-image
     #!/usr/bin/env bash
     set -uo pipefail
     rc=0
+    dirs=()
+    for m in modules/*/module.toml; do
+        [ -f "$m" ] || continue
+        dirs+=("/src/$(dirname "$m")/core" "/src/$(dirname "$m")/ros")
+    done
+    echo "== param_no_default: ${dirs[*]}"
+    docker run --rm -u "$(id -u):$(id -g)" -v "{{justfile_directory()}}:/src:ro" \
+        {{spec_image}} sh /src/script/lint/param_no_default.sh "${dirs[@]}" || rc=$?
     for j in modules/*/justfile; do
         [ -f "$j" ] || continue
         echo "== $(dirname "$j"): just lint"
         just --justfile "$j" --working-directory "$(dirname "$j")" lint || rc=$?
     done
     exit "$rc"
-
-# Old repo structure test, ported to test/bats/repo; kept until the CI round
-# because gate.yaml still runs it
-test-repo: image
-    {{docker_run}} bash tests/repo_layout_test.sh /ws
-
-# CI workflow checks (gate.yaml) in the container
-test-ci: image
-    {{docker_run}} bash tests/ci_gate_test.sh /ws

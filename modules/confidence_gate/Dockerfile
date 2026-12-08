@@ -2,7 +2,7 @@
 # Rust 1.85 with rustfmt and clippy, rosidl_generator_rs, colcon cargo
 # plugins). It runs as root with no entrypoint; source ROS yourself.
 ARG BASE_IMAGE="ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base"
-# bats for the node specs (test stage), from the test-tools image of the
+# bats for the node specs (devel-test stage), from the test-tools image of the
 # repo's .base version; the module justfile passes the exact tag.
 ARG TEST_TOOLS_IMAGE="ghcr.io/ycpss91255-lab/test-tools:v0.43.0-rc9"
 
@@ -28,7 +28,7 @@ ENV VISION_INTERFACES_SETUP=/opt/vision_interfaces/install/setup.bash
 FROM ${TEST_TOOLS_IMAGE} AS test-tools-stage
 
 # Node specs (modules/confidence_gate/test/bats/node): devel + bats.
-FROM devel AS test
+FROM devel AS devel-test
 COPY --from=test-tools-stage /opt/bats /opt/bats
 COPY --from=test-tools-stage /usr/lib/bats /usr/lib/bats
 RUN ln -sf /opt/bats/bin/bats /usr/local/bin/bats

@@ -13,9 +13,9 @@ ros_env := "source /opt/ros/humble/setup.bash && source \"$VISION_INTERFACES_SET
 image:
     docker build -q --target devel --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -t {{image}} "{{justfile_directory()}}"
 
-# Build the node-spec image (test stage: devel + bats)
+# Build the node-spec image (devel-test stage: devel + bats)
 test-image:
-    docker build -q --target test --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -t {{test_image}} "{{justfile_directory()}}"
+    docker build -q --target devel-test --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -t {{test_image}} "{{justfile_directory()}}"
 
 # test/bats/node: colcon build of the module, then the node end to end.
 # Extra args go to bats, e.g. `just test --filter top_n`.

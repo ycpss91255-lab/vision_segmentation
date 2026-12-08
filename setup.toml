@@ -28,13 +28,6 @@ value = "mirror.twds.com.tw"
 key = "TZ"
 value = "Asia/Taipei"
 
-# ROS 2 Humble (Ubuntu 22.04) for rclrs + rosidl_generator_rs (issue #1).
-# Set here, not as the Dockerfile's ARG default, so `just base upgrade`
-# can refresh the template-owned Dockerfile without losing it.
-[[build.args]]
-key = "BASE_IMAGE"
-value = "ros:humble-ros-base"
-
 [deploy]
 gpu_mode = "auto"
 gpu_count = "all"
