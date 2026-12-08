@@ -13,6 +13,8 @@ pipeline 内の位置：**セグメンテーションバックエンド（`seggp
 - 入力：バックエンドが出力する `SegmentationResult`。物体のリストで、各物体は `instance_id`、`confidence`、二値 `mask` を持ちます。
 - 出力：フィルタ後の `SegmentationResult`。信頼度がしきい値未満の物体を除き、選択モード（全部／最も高い 1 つ／上位 N 個）を適用し、残った各物体の `rle`（COCO RLE）と `bbox` を計算し直します。
 
+`SegmentationResult` メッセージの送受信は予定している ROS 2 ラッパー（未実装）の役割で、現在のコアは `Vec<Instance>` を扱います。
+
 動作、パラメータ、RLE 形式、エラーは [core/README.md](../core/README.md) を参照してください。
 
 ## 現状

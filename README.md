@@ -13,6 +13,8 @@ Position in the pipeline: directly **after the segmentation backend** (`seggpt-r
 - Input: a `SegmentationResult` from the backend — a list of instances, each with `instance_id`, `confidence` and a binary `mask`.
 - Output: a filtered `SegmentationResult` — instances below the confidence threshold are dropped, the selection mode (all / best one / top N) is applied, and every kept instance gets a freshly computed `rle` (COCO RLE) and `bbox`.
 
+The `SegmentationResult` message in/out is the planned ROS 2 wrapper (not built yet); today the core works on a plain `Vec<Instance>`.
+
 Behaviour, parameters, RLE format and errors are described in [core/README.md](core/README.md).
 
 ## Status

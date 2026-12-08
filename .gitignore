@@ -8,6 +8,9 @@ docker/setup.conf.local
 docker/coverage/
 docker/.Dockerfile.generated
 
+# Local environment / secrets
+.env
+
 # Editor / OS
 .vscode/
 .idea/

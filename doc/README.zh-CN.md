@@ -13,6 +13,8 @@
 - 输入：后端输出的 `SegmentationResult`，是物体的列表，每个物体有 `instance_id`、`confidence` 和二值 `mask`。
 - 输出：过滤后的 `SegmentationResult`：置信度低于阈值的物体被移除，再应用选择模式（全部／最高一个／前 N 个），每个保留的物体重新计算 `rle`（COCO RLE）与 `bbox`。
 
+收发 `SegmentationResult` 消息是预定的 ROS 2 外层（尚未实现）；目前核心处理的是 `Vec<Instance>`。
+
 行为、参数、RLE 格式与错误请见 [core/README.md](../core/README.md)。
 
 ## 现状

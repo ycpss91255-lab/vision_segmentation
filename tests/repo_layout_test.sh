@@ -16,6 +16,10 @@ check() { # check "<desc>" <cmd...>  (passes when cmd succeeds)
     local desc="$1"; shift
     if "$@"; then ok "$desc"; else bad "$desc"; fi
 }
+check_absent() { # check_absent "<desc>" <pattern> <file>  (passes when pattern is absent)
+    local desc="$1" pattern="$2" file="$3"
+    if grep -q -- "$pattern" "$file"; then bad "$desc"; else ok "$desc"; fi
+}
 
 # Directories that are not repo content.
 prune=( -path ./.git -o -path ./.tdd -o -path ./target -o -path ./.cargo-home )
@@ -90,7 +94,7 @@ fi
 # ---------------------------------------------------------------- 4. READMEs
 for f in README.md doc/README.zh-TW.md doc/README.zh-CN.md doc/README.ja.md; do
     if [ ! -f "$f" ]; then bad "$f exists"; continue; fi
-    check "$f does not mention sam_manager"   bash -c '! grep -q sam_manager "$1"' _ "$f"
+    check_absent "$f does not mention sam_manager" sam_manager "$f"
     check "$f mentions confidence gate"       grep -Eiq 'confidence[ _-]?gate' "$f"
     check "$f links core/README.md"           grep -q 'core/README\.md' "$f"
 done
