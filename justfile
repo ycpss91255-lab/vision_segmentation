@@ -7,9 +7,30 @@ docker_run := "docker run --rm -u $(id -u):$(id -g) -v \"" + justfile_directory(
 image:
     docker build -q -t {{dev_image}} -f docker/Dockerfile.dev docker
 
-# Run every crate's tests in the container
-test *args: image
-    {{docker_run}} cargo test --workspace {{args}}
+# Spec image for test/bats/repo: test-tools of the .base version + PyYAML/jsonschema.
+spec_image := "vision_segmentation-spec"
+test_tools_image := "ghcr.io/ycpss91255-lab/test-tools:" + trim(read(justfile_directory() / ".base/.version"))
+
+# Build the spec image
+spec-image:
+    docker build -q -t {{spec_image}} --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -f test/docker/Dockerfile.spec test/docker
+
+# test/bats/repo runs in the spec image with the repo mounted read-only;
+# extra args go to bats, e.g. `just test --filter schema`.
+# Repo specs (bats, in Docker), then each module's own `just test`
+[positional-arguments]
+test *args: spec-image
+    #!/usr/bin/env bash
+    set -uo pipefail
+    rc=0
+    docker run --rm -u "$(id -u):$(id -g)" -v "{{justfile_directory()}}:/src:ro" -e VS_SRC=/src \
+        {{spec_image}} bats --print-output-on-failure "$@" /src/test/bats/repo || rc=$?
+    for j in modules/*/justfile; do
+        [ -f "$j" ] || continue
+        echo "== $(dirname "$j"): just test"
+        just --justfile "$j" --working-directory "$(dirname "$j")" test || rc=$?
+    done
+    exit "$rc"
 
 # Formatting and clippy (warnings are errors) in the container
 lint: image
