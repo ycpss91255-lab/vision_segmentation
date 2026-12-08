@@ -9,10 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Rust confidence gate core (`core/`, crate `confidence_gate_core`, no ROS dependency): confidence threshold, selection mode (all / best / top N), COCO RLE and bbox per kept instance, typed `MaskError` / `ConfigError` (#21). See `core/README.md`.
-- Docker dev image `docker/Dockerfile.dev` (rust + clippy + rustfmt) and `justfile` (`just test`, `just lint`, `just test-repo`); all builds and tests run in Docker.
-- CI `gate` job (`.github/workflows/main.yaml`): runs `just test`, `just lint` and `just test-repo` on push to `main`, `v*` tags, pull requests, merge queue and manual dispatch.
-- Repo layout test `tests/repo_layout_test.sh` (#19).
+- Rust confidence gate core (`modules/confidence_gate/core/`, crate `confidence_gate_core`, no ROS dependency): confidence threshold, selection mode (all / best / top N), COCO RLE and bbox per kept instance, typed `MaskError` / `ConfigError` (#21). See `modules/confidence_gate/core/README.md`.
+- Pool layout: one complete node per `modules/<name>/` (#21). Module `confidence_gate`: ROS 2 node `confidence_gate` (crate `confidence_gate_ros`, rclrs) subscribing `~/input/segmentation` and publishing `~/output/gated` (`vision_interfaces/msg/SegmentationResult`, v0.1.0); parameter file `config/confidence_gate.param.yaml` (`processing.confidence_threshold` 0.0, `processing.selection` `all`, `processing.top_n` 1) with JSON Schema, launch file, `module.toml`, Dockerfile FROM `ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base`.
+- `.base` subtree (v0.43.0-rc9) and root `setup.toml`.
+- CI `.github/workflows/main.yaml`: base build-worker per module (amd64 + arm64) and the single required check `gate` (`just test`, `just lint`) on push to `main`, `v*` tags, pull requests, merge queue and manual dispatch (#21).
+- `justfile` (`just test`: repo specs `test/bats/repo`, then each module's cargo test and node specs; `just lint`: `script/lint/param_no_default.sh`, then each module's fmt + clippy) and lints `script/lint/param_schema.sh`, `script/lint/param_no_default.sh`; everything runs in Docker (#21).
 
 ### Changed
 
@@ -23,5 +24,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `sam_manager` Python package (`src/sam_manager`: request validator, prompt store, backend interface and mock backend, error handler, Python confidence gate, FastAPI and Python API adapters, and their pytest suite) — replaced by the Rust confidence gate core. Scheduling, backend selection and calls, and request validation moved out of this repo (`pipeline_scheduler`, the backend repos, per-module validation) (#19, #21).
 - `sam_manager_msgs` ROS 2 interface package (`SegmentFromReference.srv`, `MaskRLE.msg`) — interfaces now live in `vision_interfaces` (D23) (#19).
-- Old colcon / pytest CI `build` job (`ros:humble-ros-base` container) — replaced by the Rust `gate` job (#19).
+- Old colcon / pytest CI `build` job (`ros:humble-ros-base` container) — replaced by the `gate` check of `main.yaml` (#19, #21).
 - ADRs 0001–0004 (`docs/adr/`) and `doc/test/TEST.md`, which described the Python implementation (#19).
