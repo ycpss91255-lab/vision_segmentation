@@ -15,13 +15,13 @@ pipeline 内の位置：**セグメンテーションバックエンド（`seggp
 
 `SegmentationResult` メッセージの送受信は予定している ROS 2 ラッパー（未実装）の役割で、現在のコアは `Vec<Instance>` を扱います。
 
-動作、パラメータ、RLE 形式、エラーは [core/README.md](../core/README.md) を参照してください。
+動作、パラメータ、RLE 形式、エラーは [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) を参照してください。
 
 ## 現状
 
 | 部分 | 状態 |
 |---|---|
-| 純 Rust コア（`core/`、ROS 非依存） | 完了。[core/README.md](../core/README.md) を参照 |
+| 純 Rust コア（`modules/confidence_gate/core/`、ROS 非依存） | 完了。[modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) を参照 |
 | ROS 2 ラッパー、パラメータファイル、スケジューラ統合 | テンプレート ycpss91255-lab/ros_node-rs#1 と ycpss91255-lab/vision_interfaces#1 待ち |
 
 ## 開発

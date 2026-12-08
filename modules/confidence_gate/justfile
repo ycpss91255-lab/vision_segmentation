@@ -1,0 +1,18 @@
+# confidence_gate module: everything runs in Docker (the shared image, see
+# Dockerfile). The repo is mounted at /ws so CARGO_HOME stays in the repo's
+# gitignored .cargo-home; cargo output goes to this module's target/.
+image := "vision_segmentation-confidence_gate:devel"
+repo := justfile_directory() / ".." / ".."
+cargo_run := "docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v \"" + repo + "\":/ws -w /ws/modules/confidence_gate -e CARGO_HOME=/ws/.cargo-home " + image + " bash -c"
+
+# Build the module image
+image:
+    docker build -q -t {{image}} "{{justfile_directory()}}"
+
+# cargo test --workspace (core and ros) in the container
+test: image
+    {{cargo_run}} 'source /opt/ros/humble/setup.bash && cargo test --workspace --locked'
+
+# cargo fmt --check + cargo clippy (warnings are errors) in the container
+lint: image
+    {{cargo_run}} 'source /opt/ros/humble/setup.bash && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings'

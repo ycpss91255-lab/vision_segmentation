@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Parameters for confidence_gate",
+  "type": "object",
+  "definitions": {
+    "topic": { "type": "string", "minLength": 1 },
+    "qos": {
+      "type": "object",
+      "properties": {
+        "reliability": { "type": "string", "enum": ["reliable", "best_effort"] },
+        "durability": { "type": "string", "enum": ["volatile", "transient_local"] },
+        "history": { "type": "string", "enum": ["keep_last", "keep_all"] },
+        "depth": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Queue depth; used with history keep_last."
+        }
+      },
+      "required": ["reliability", "durability", "history", "depth"],
+      "additionalProperties": false
+    },
+    "confidence_gate": {
+      "type": "object",
+      "properties": {
+        "topics": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": { "segmentation": { "$ref": "#/definitions/topic" } },
+              "required": ["segmentation"],
+              "additionalProperties": false
+            },
+            "output": {
+              "type": "object",
+              "properties": { "gated": { "$ref": "#/definitions/topic" } },
+              "required": ["gated"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["input", "output"],
+          "additionalProperties": false
+        },
+        "qos": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": { "segmentation": { "$ref": "#/definitions/qos" } },
+              "required": ["segmentation"],
+              "additionalProperties": false
+            },
+            "output": {
+              "type": "object",
+              "properties": { "gated": { "$ref": "#/definitions/qos" } },
+              "required": ["gated"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["input", "output"],
+          "additionalProperties": false
+        },
+        "processing": {
+          "type": "object",
+          "properties": {
+            "confidence_threshold": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 1.0,
+              "description": "Instances with a confidence below this are dropped."
+            },
+            "selection": {
+              "type": "string",
+              "enum": ["all", "best", "top_n"],
+              "description": "Which of the remaining instances are kept."
+            },
+            "top_n": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Number of instances kept when selection is top_n."
+            }
+          },
+          "required": ["confidence_threshold", "selection", "top_n"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["topics", "qos", "processing"],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "/**": {
+      "type": "object",
+      "properties": {
+        "ros__parameters": { "$ref": "#/definitions/confidence_gate" }
+      },
+      "required": ["ros__parameters"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["/**"],
+  "additionalProperties": false
+}

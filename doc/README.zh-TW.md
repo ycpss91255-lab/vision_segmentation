@@ -15,13 +15,13 @@
 
 收發 `SegmentationResult` 訊息是預定的 ROS 2 外層（尚未實作）；目前核心處理的是 `Vec<Instance>`。
 
-行為、參數、RLE 格式與錯誤請見 [core/README.md](../core/README.md)。
+行為、參數、RLE 格式與錯誤請見 [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md)。
 
 ## 現況
 
 | 部分 | 狀態 |
 |---|---|
-| 純 Rust 核心（`core/`，不依賴 ROS） | 完成，見 [core/README.md](../core/README.md) |
+| 純 Rust 核心（`modules/confidence_gate/core/`，不依賴 ROS） | 完成，見 [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) |
 | ROS 2 外層、參數檔、排程器整合 | 等範本 ycpss91255-lab/ros_node-rs#1 與 ycpss91255-lab/vision_interfaces#1 |
 
 ## 開發

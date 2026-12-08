@@ -15,13 +15,13 @@ Position in the pipeline: directly **after the segmentation backend** (`seggpt-r
 
 The `SegmentationResult` message in/out is the planned ROS 2 wrapper (not built yet); today the core works on a plain `Vec<Instance>`.
 
-Behaviour, parameters, RLE format and errors are described in [core/README.md](core/README.md).
+Behaviour, parameters, RLE format and errors are described in [modules/confidence_gate/core/README.md](modules/confidence_gate/core/README.md).
 
 ## Status
 
 | Part | State |
 |---|---|
-| Pure-Rust core (`core/`, no ROS dependency) | done — see [core/README.md](core/README.md) |
+| Pure-Rust core (`modules/confidence_gate/core/`, no ROS dependency) | done — see [modules/confidence_gate/core/README.md](modules/confidence_gate/core/README.md) |
 | ROS 2 wrapper, parameter file, scheduler integration | waiting on the template ycpss91255-lab/ros_node-rs#1 and ycpss91255-lab/vision_interfaces#1 |
 
 ## Development

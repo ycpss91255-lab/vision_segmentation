@@ -32,10 +32,17 @@ test *args: spec-image
     done
     exit "$rc"
 
-# Formatting and clippy (warnings are errors) in the container
-lint: image
-    {{docker_run}} cargo fmt --all -- --check
-    {{docker_run}} cargo clippy --workspace --all-targets -- -D warnings
+# Each module's own `just lint` (fmt --check + clippy -D warnings, in Docker)
+lint:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    rc=0
+    for j in modules/*/justfile; do
+        [ -f "$j" ] || continue
+        echo "== $(dirname "$j"): just lint"
+        just --justfile "$j" --working-directory "$(dirname "$j")" lint || rc=$?
+    done
+    exit "$rc"
 
 # Repo structure test (#19: no sam_manager/Python, Rust `gate` CI) in the container
 test-repo: image

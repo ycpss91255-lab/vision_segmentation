@@ -1,0 +1,10 @@
+[module]
+name = "confidence_gate"
+
+[[inputs]]
+port = "segmentation"
+type = "vision_interfaces/msg/SegmentationResult"
+
+[[outputs]]
+port = "gated"
+type = "vision_interfaces/msg/SegmentationResult"
