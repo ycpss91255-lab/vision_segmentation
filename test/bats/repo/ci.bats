@@ -142,3 +142,11 @@ has_event() {
   done
   [ -z "${all}" ] || vs_fail "${all}"
 }
+
+@test "gate has timeout-minutes between 30 and 90" {
+  run yq "${GATE}.\"timeout-minutes\" // \"\"" "${MAIN_WF}"
+  echo "timeout-minutes=[${output:-<missing>}]"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" =~ ^[0-9]+$ ]] || vs_fail "not an integer"
+  [ "${output}" -ge 30 ] && [ "${output}" -le 90 ]
+}

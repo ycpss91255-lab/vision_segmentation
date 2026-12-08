@@ -185,3 +185,10 @@ matrix_key() {
   yq ".jobs.\"${TRUST_JOB}\".steps[] | select(.id == \"${BASH_REMATCH[1]}\") | .run // \"\"" "${MAIN_WF}" |
     grep -qF 'merge_group_trust.sh' || vs_fail "step ${BASH_REMATCH[1]} does not run merge_group_trust.sh"
 }
+
+@test "'${TRUST_JOB}' may read pull requests (permissions pull-requests: read, for merge_group_trust.sh)" {
+  run yq ".jobs.\"${TRUST_JOB}\".permissions.\"pull-requests\" // \"\"" "${MAIN_WF}"
+  echo "permissions.pull-requests=[${output:-<missing>}]"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "read" ]
+}
