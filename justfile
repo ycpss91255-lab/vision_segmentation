@@ -15,3 +15,7 @@ test *args: image
 lint: image
     {{docker_run}} cargo fmt --all -- --check
     {{docker_run}} cargo clippy --workspace --all-targets -- -D warnings
+
+# CI workflow checks (gate.yaml) in the container
+test-ci: image
+    {{docker_run}} bash tests/ci_gate_test.sh /ws
