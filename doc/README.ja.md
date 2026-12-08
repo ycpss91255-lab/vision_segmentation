@@ -1,106 +1,39 @@
-# sam_manager
+# vision_segmentation
 
 **[English](../README.md)** | **[繁體中文](README.zh-TW.md)** | **[简体中文](README.zh-CN.md)** | **[日本語](README.ja.md)**
 
-SAM ファミリーの promptable segmentation backend を安定したインターフェースの背後にラップする ROS 2 service。ターゲット画像と reference(image + mask)が与えられると — runtime prompt store から名前で参照するか、request 内に inline で渡すか — reference が示すのと同じクラスのオブジェクトを記述する二値 mask を返します。
+ビジョンシステムのセグメンテーション領域 pool です。モデルバックエンドの前後に置く、セグメンテーション専用の小さなモジュールを集めています。モデルバックエンド（例：`seggpt-rs`）はそれぞれ独立した repo とコンテナで、モジュールとバックエンドの接続は `pipeline_scheduler` が担当します。
 
-デフォルト backend は SegGPT(`ycpss91255-lab/seggpt` の Layer 2 Python API 経由)。インターフェースは将来の backend 交換(VRP-SAM、PerSAM-F、SAM 2 Tiny…)時に consumer 側の修正が不要なよう設計されています — backend の選択は node 起動パラメータであり、wire contract には含まれません。
+初版のモジュールは **confidence gate** の 1 つだけです（ycpss91255-lab/vision_system#1 D36）。初版では prompt store は作らず、リクエストが例示画像と例示 mask を直接バックエンドに渡します。
 
-## Scope
+## Confidence gate
 
-`sam_manager` が**やる**こと:
+pipeline 内の位置：**セグメンテーションバックエンド（`seggpt-rs`）の直後**。
 
-- Visual prompt(image + reference mask)を受け取り、pixel レベルの二値 mask を返す。
-- Response 上の 2 つの booleans(`has_mask`、`has_bbox`)で backend 能力を暗黙的に表現 — 内部 level 名(`PIXEL_MASK` / `COARSE_BBOX` / `ROI_ONLY`)や backend identity を wire に乗せることはない。
-- `confidence ∈ [0,1]`、`status_code`(0=OK、1..11 各種エラー)、`error_message` を報告。
-- 複数 backend を pluggable に(SegGPT、VRP-SAM…)、node 起動時に `backend_name` パラメータで選定。runtime での切替は意図的に非サポート(Rule of Three)。
-- ディスク上の prompt store(`prompts_dir/<name>/{image.png, mask.png}`)を管理し、named-mode request を curate 済み reference pair に解決。
+- 入力：バックエンドが出力する `SegmentationResult`。物体のリストで、各物体は `instance_id`、`confidence`、二値 `mask` を持ちます。
+- 出力：フィルタ後の `SegmentationResult`。信頼度がしきい値未満の物体を除き、選択モード（全部／最も高い 1 つ／上位 N 個）を適用し、残った各物体の `rle`（COCO RLE）と `bbox` を計算し直します。
 
-`sam_manager` が**やらない**こと(以下はアプリケーション層の責任):
+動作、パラメータ、RLE 形式、エラーは [core/README.md](../core/README.md) を参照してください。
 
-- オブジェクト分類。mask のみを返し、「これはパレットだ」「これはビームだ」とは言わない。
-- Depth の処理。RGB のみ。
-- Pixel↔mm 換算(px↔mm 逆算は全面廃止;標準ルートはアプリケーション層で `mask × depth → 3D` を `tf` 投影または RANSAC 平面適合で行う)。
-- 幾何計算(距離、角度、平面適合)。
-- 整列判定 / フォーク制御 / 車両ナビゲーション。
-- Text prompt の受付。
-- ROS 2 tf2 tree からの `camera_tf` lookup。Caller が request に乗せる;テスト用に `default_camera_tf` パラメータが fallback。
+## 現状
 
-## Architecture(計画中)
-
-```
-sam_manager/                      # repo root(本ディレクトリ)
-├── src/
-│   ├── sam_manager_msgs/         # ROS 2 IDL — service / message 定義
-│   ├── sam_manager/              # node — LifecycleNode、request queue、prompt store(future PR)
-│   └── sam_manager_bringup/      # launch files + config(future PR)
-├── doc/
-│   ├── README.zh-TW.md
-│   ├── README.zh-CN.md
-│   ├── README.ja.md
-│   └── changelog/
-│       └── CHANGELOG.md
-├── LICENSE
-└── README.md
-```
-
-`sam_manager` 内の runtime 階層化(計画中、未実装):
-
-```
-Layer 1 — InterfaceAdapter   ROS 2 srv handler、FastAPI handler、Python API(rclpy を import する唯一の層)
-Layer 2 — QueueCore          FIFO request queue、1 GPU worker、timeout monitor
-Layer 3 — PromptStore        named-mode:起動時に prompts_dir をスキャン、runtime は O(1) by-name lookup
-Layer 4 — BackendInterface   全 backend が実装する Protocol;BackendSelector が起動時に 1 つ選択
-Layer 5 — ConfidenceGate     mask 品質と confidence 閾値;has_mask + status_code を設定
-```
-
-Layer 2~5 は ROS-agnostic — プレーンな Python オブジェクトを受け渡しするため、同じ core code が ROS 2 srv、FastAPI テスト endpoint、ROS を立ち上げない unit test を同時に駆動できます。
-
-## ステータス
-
-| コンポーネント | 状態 |
+| 部分 | 状態 |
 |---|---|
-| Repo scaffold(本 README、LICENSE、CHANGELOG、.gitignore) | bootstrap PR |
-| `sam_manager_msgs` IDL(srv / msg 定義) | first PR |
-| `sam_manager` node + backend interface + SegGPT wrapper | future PR |
-| `sam_manager_bringup` launch files + Docker | future PR |
+| 純 Rust コア（`core/`、ROS 非依存） | 完了。[core/README.md](../core/README.md) を参照 |
+| ROS 2 ラッパー、パラメータファイル、スケジューラ統合 | テンプレート ycpss91255-lab/ros_node-rs#1 と ycpss91255-lab/vision_interfaces#1 待ち |
 
-IDL package だけで wire contract をロックでき、downstream package は runtime node が誕生する前にそれに対してコンパイルできます。
+## 開発
 
-## インターフェース契約(`sam_manager_msgs` でロック)
+ビルドとテストはすべて Docker 内で実行します（dev イメージ `docker/Dockerfile.dev`）。ホストには何もインストールしません。`docker` と `just` が必要です。
 
-### Service `sam_manager_msgs/srv/SegmentFromReference`
+```bash
+just test       # cargo test --workspace
+just lint       # cargo fmt --check、cargo clippy -D warnings
+just test-repo  # repo 構造テスト（tests/repo_layout_test.sh）
+```
 
-Request:`std_msgs/Header header` · `sensor_msgs/Image image` · `geometry_msgs/TransformStamped camera_tf` · 続いて二者択一: `string reference_name`(named mode)または `sensor_msgs/Image[] reference_images` + `sensor_msgs/Image[] reference_masks`(inline mode)。モードは node 起動時に固定。
+CI の `gate` job が同じ 3 つのコマンドを実行します。
 
-Response:`std_msgs/Header header` · `sam_manager_msgs/MaskRLE mask_rle`(COCO 風 `counts` + `size [H,W]`)· `sensor_msgs/RegionOfInterest bbox` · `float32 confidence` · `bool has_mask` · `bool has_bbox` · `uint8 status_code` · `string error_message`。
+## ライセンス
 
-意図的に wire に**乗せない**フィールド:`capability_level`、`backend_name`、`inference_latency_ms`(起動 config / metrics only)、`depth`、`class_label`、`category`、`text_prompt`、`mm_per_pixel`、`distance`、`angle`、`aligned`。
-
-### Status code
-
-| Code | 名前 | 理由 | Emit 位置 |
-|---|---|---|---|
-| 0 | `OK` | 成功 | (no emit) |
-| 1 | `EMPTY_MASK` | 推論完了したが mask が全 0 | Layer 5 ConfidenceGate |
-| 2 | `LOW_CONFIDENCE` | `confidence` が起動閾値未満 | Layer 5 ConfidenceGate |
-| 3 | `INVALID_IMAGE` | ターゲット画像のデコード失敗 / 寸法不正 | Layer 1 RequestValidator |
-| 4 | `INVALID_HEADER` | `frame_id` 欠落 / timestamp 異常 | Layer 1 RequestValidator |
-| 5 | `PROMPT_NOT_FOUND` | Named mode:`reference_name` が store にない | Layer 3 PromptStore |
-| 6 | `REFERENCE_SIZE_MISMATCH` | Inline:`image[i].size != mask[i].size` | Layer 3 PromptStore |
-| 7 | `REFERENCE_COUNT_MISMATCH` | Inline:`len(images) != len(masks)` | Layer 3 PromptStore |
-| 8 | `INVALID_TF` | `camera_tf` 不正 / NaN / inf / default なしで欠落 | Layer 1 RequestValidator |
-| 9 | `QUEUE_FULL` | Request queue 満杯 | Layer 2 QueueCore |
-| 10 | `TIMEOUT` | キュー待ち + 推論が node timeout を超過 | Layer 2 TimeoutMonitor |
-| 11 | `BACKEND_ERROR` | Backend 異常(GPU OOM / CUDA error 等) | Layer 4 ErrorHandler |
-
-番号は予約済み — 削除された code 番号は再割り当てされません。
-
-## License
-
-Apache-2.0。[LICENSE](../LICENSE) を参照。
-
-## 関連 repo
-
-- [`ycpss91255-lab/seggpt`](https://github.com/ycpss91255-lab/seggpt) — SegGPT backend、`BackendInterface` の最初の具体実装。`sam_manager` は Layer 2 Python API(`from seggpt.api import SegGPTBackend`)で import;backend からの逆方向 import は禁止。
-- [`ycpss91255-lab/base`](https://github.com/ycpss91255-lab/base) — 両 repo が共用する Docker workspace template。
+Apache-2.0。[LICENSE](../LICENSE) を参照してください。
