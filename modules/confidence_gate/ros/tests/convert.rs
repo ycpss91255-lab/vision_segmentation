@@ -79,11 +79,7 @@ fn empty_mono8_image_is_an_empty_mask() {
 
 fn assert_error(img: Image) -> ConvertError {
     match mask_from_image(&img) {
-        Ok(m) => panic!(
-            "expected an error, got a {}x{} mask",
-            m.width(),
-            m.height()
-        ),
+        Ok(m) => panic!("expected an error, got a {}x{} mask", m.width(), m.height()),
         Err(e) => {
             // A real error type with a message.
             let as_error: &dyn std::error::Error = &e;
@@ -167,7 +163,13 @@ fn empty_bbox_to_zero_region_of_interest() {
         height: 0,
     });
     assert_eq!(
-        (roi.x_offset, roi.y_offset, roi.width, roi.height, roi.do_rectify),
+        (
+            roi.x_offset,
+            roi.y_offset,
+            roi.width,
+            roi.height,
+            roi.do_rectify
+        ),
         (0, 0, 0, 0, false)
     );
 }
