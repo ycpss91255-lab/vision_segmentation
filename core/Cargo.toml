@@ -1,0 +1,8 @@
+[package]
+name = "confidence_gate_core"
+version = "0.1.0"
+edition = "2021"
+description = "Pure-Rust core of the confidence gate (no ROS): threshold filter, selection, COCO RLE, bbox"
+license = "Apache-2.0"
+
+[dependencies]
