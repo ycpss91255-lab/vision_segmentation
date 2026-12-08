@@ -31,6 +31,19 @@ pub enum ConfigError {
     ZeroTopN,
 }
 
+impl std::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ConfigError::ThresholdOutOfRange => {
+                f.write_str("confidence threshold must be a number in [0, 1]")
+            }
+            ConfigError::ZeroTopN => f.write_str("top_n must be at least 1, got 0"),
+        }
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
 /// Validated gate parameters. Intentionally no `Default` (D50).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GateConfig {

@@ -15,6 +15,19 @@ pub enum MaskError {
     DataLengthMismatch { expected: usize, actual: usize },
 }
 
+impl std::fmt::Display for MaskError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            MaskError::DataLengthMismatch { expected, actual } => write!(
+                f,
+                "mask data length mismatch: expected {expected} (width * height), got {actual}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for MaskError {}
+
 impl Mask {
     /// Builds a mask, rejecting data whose length is not `width * height`.
     /// Never panics, even when `width * height` overflows.
