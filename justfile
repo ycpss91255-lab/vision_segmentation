@@ -15,3 +15,7 @@ test *args: image
 lint: image
     {{docker_run}} cargo fmt --all -- --check
     {{docker_run}} cargo clippy --workspace --all-targets -- -D warnings
+
+# Repo structure test (#19: no sam_manager/Python, Rust `gate` CI) in the container
+test-repo: image
+    {{docker_run}} bash tests/repo_layout_test.sh /ws
