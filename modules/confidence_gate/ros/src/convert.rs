@@ -1,5 +1,5 @@
 //! Conversion between the vision_interfaces / sensor_msgs messages and the
-//! core types (doc/node-spec.md, "核心與外層": message conversion lives in
+//! core types (ros_node-rs doc/node-spec.md, "核心與外層": message conversion lives in
 //! the ros crate).
 
 use std::fmt;

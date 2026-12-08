@@ -13,7 +13,7 @@ Position in the pipeline: directly **after the segmentation backend** (`seggpt-r
 - Input: a `SegmentationResult` from the backend — a list of instances, each with `instance_id`, `confidence` and a binary `mask`.
 - Output: a filtered `SegmentationResult` — instances below the confidence threshold are dropped, the selection mode (all / best one / top N) is applied, and every kept instance gets a freshly computed `rle` (COCO RLE) and `bbox`.
 
-The `SegmentationResult` message in/out is the planned ROS 2 wrapper (not built yet); today the core works on a plain `Vec<Instance>`.
+The ROS 2 node `confidence_gate` (package `confidence_gate_ros`) subscribes `~/input/segmentation` and publishes `~/output/gated`. Masks must be `mono8`; for now a message with an invalid mask is dropped whole and an error is logged (provisional). Parameters and defaults: [modules/confidence_gate/config/confidence_gate.param.yaml](modules/confidence_gate/config/confidence_gate.param.yaml) (`processing.confidence_threshold` 0.0, `processing.selection` `all`, `processing.top_n` 1).
 
 Behaviour, parameters, RLE format and errors are described in [modules/confidence_gate/core/README.md](modules/confidence_gate/core/README.md).
 
@@ -22,8 +22,8 @@ Behaviour, parameters, RLE format and errors are described in [modules/confidenc
 | Part | State |
 |---|---|
 | Pure-Rust core (`modules/confidence_gate/core/`, no ROS dependency) | done — see [modules/confidence_gate/core/README.md](modules/confidence_gate/core/README.md) |
-| Module layout `modules/confidence_gate/` (ROS 2 crate, parameter file + schema, `module.toml`) | done; the node does not handle messages yet |
-| Node behaviour, scheduler integration | in progress (#21) |
+| ROS 2 node, parameter file + schema, `module.toml` (`modules/confidence_gate/`) | done |
+| Scheduler integration | waiting on ycpss91255-lab/pipeline_scheduler#2 |
 
 ## Development
 

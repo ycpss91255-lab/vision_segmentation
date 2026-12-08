@@ -13,7 +13,7 @@
 - 輸入：後端輸出的 `SegmentationResult`，是物體的清單，每個物體有 `instance_id`、`confidence` 和二值 `mask`。
 - 輸出：過濾後的 `SegmentationResult`：信心低於門檻的物體被移除，再套用選擇模式（全部／最高一個／前 N 個），每個留下的物體重新計算 `rle`（COCO RLE）與 `bbox`。
 
-收發 `SegmentationResult` 訊息是預定的 ROS 2 外層（尚未實作）；目前核心處理的是 `Vec<Instance>`。
+ROS 2 node `confidence_gate`（套件 `confidence_gate_ros`）訂閱 `~/input/segmentation`、發布 `~/output/gated`。mask 必須是 `mono8`；目前 mask 不合法的訊息整則不發、記錄 error（暫定）。參數與預設值見 [modules/confidence_gate/config/confidence_gate.param.yaml](../modules/confidence_gate/config/confidence_gate.param.yaml)（`processing.confidence_threshold` 0.0、`processing.selection` `all`、`processing.top_n` 1）。
 
 行為、參數、RLE 格式與錯誤請見 [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md)。
 
@@ -22,8 +22,8 @@
 | 部分 | 狀態 |
 |---|---|
 | 純 Rust 核心（`modules/confidence_gate/core/`，不依賴 ROS） | 完成，見 [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) |
-| 模組結構 `modules/confidence_gate/`（ROS 2 crate、參數檔與 schema、`module.toml`） | 完成；node 還不收發訊息 |
-| node 行為、排程器整合 | 進行中（#21） |
+| ROS 2 node、參數檔與 schema、`module.toml`（`modules/confidence_gate/`） | 完成 |
+| 排程器整合 | 等 ycpss91255-lab/pipeline_scheduler#2 |
 
 ## 開發
 
