@@ -82,9 +82,42 @@
           },
           "required": ["confidence_threshold", "selection", "top_n"],
           "additionalProperties": false
+        },
+        "scheduler": {
+          "type": "object",
+          "properties": {
+            "node": {
+              "type": "string",
+              "pattern": "^(/[A-Za-z0-9_]+)+$",
+              "description": "Full name of the scheduler node (absolute, no trailing slash)."
+            },
+            "step": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Step name this node answers to (StepCommand.step)."
+            },
+            "wiring": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Whether Wiring announcements move the ports (layer 4)."
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            },
+            "input_buffer": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Request ids kept per paired input port."
+            }
+          },
+          "required": ["node", "step", "wiring", "input_buffer"],
+          "additionalProperties": false
         }
       },
-      "required": ["topics", "qos", "processing"],
+      "required": ["topics", "qos", "processing", "scheduler"],
       "additionalProperties": false
     }
   },

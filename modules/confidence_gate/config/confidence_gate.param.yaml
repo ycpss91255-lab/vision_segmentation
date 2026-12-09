@@ -27,3 +27,12 @@
       selection: all
       # Instances kept when selection is top_n.
       top_n: 1
+    # Pipeline scheduler (pipeline_scheduler_step): the scheduler node's full
+    # name, this node's step name, whether Wiring announcements move the
+    # ports, and how many request_ids are kept per paired input.
+    scheduler:
+      node: /vision/pipeline_scheduler
+      step: confidence_gate
+      wiring:
+        enabled: true
+      input_buffer: 8

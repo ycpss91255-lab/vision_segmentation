@@ -18,5 +18,8 @@ rclrs = "0.8"
 libc = "0.2"
 # confidence_gate_ros forwards `log` records to ROS logging.
 log = { version = "0.4", features = ["std"] }
+# Integration package: directed by the pipeline scheduler (StepCommand /
+# StepStatus / Wiring); same tag as pipeline_scheduler_msgs in the image.
+pipeline_scheduler_step = { git = "https://github.com/ycpss91255-lab/pipeline_scheduler", tag = "v0.1.1" }
 # Generated interface crates of the sourced ROS install.
 ros-env = "0.3"

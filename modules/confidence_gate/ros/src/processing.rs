@@ -128,36 +128,53 @@ fn invalid(param: &'static str, reason: String) -> ProcessingError {
     ProcessingError { param, reason }
 }
 
+/// An instance left out because its mask is not valid mono8.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Skipped {
+    pub instance_id: u32,
+    pub error: ConvertError,
+}
+
+impl fmt::Display for Skipped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "instance {}: {}", self.instance_id, self.error)
+    }
+}
+
 /// One input message through the gate. Header and prompt_name are kept;
 /// kept instances keep their id, confidence and original mask image, only
-/// `rle` and `bbox` are filled in. Any mask that is not valid mono8 fails
-/// the whole message.
+/// `rle` and `bbox` are filled in. An instance whose mask is not valid
+/// mono8 is skipped (never gated) and returned in the second value; the
+/// rest go through the gate as usual.
 pub fn gate_message(
     config: &GateConfig,
     mut msg: SegmentationResult,
-) -> Result<SegmentationResult, ConvertError> {
-    let instances = msg
-        .instances
-        .iter()
-        .map(|i| {
-            Ok(Instance {
-                instance_id: i.instance_id,
-                confidence: i.confidence,
-                mask: mask_from_image(&i.mask)?,
-                rle: String::new(),
-                bbox: Default::default(),
-            })
-        })
-        .collect::<Result<Vec<_>, ConvertError>>()?;
+) -> (SegmentationResult, Vec<Skipped>) {
+    let mut skipped = Vec::new();
+    let mut originals = Vec::new();
+    let mut instances = Vec::new();
+    for orig in std::mem::take(&mut msg.instances) {
+        match mask_from_image(&orig.mask) {
+            Ok(mask) => {
+                instances.push(Instance {
+                    instance_id: orig.instance_id,
+                    confidence: orig.confidence,
+                    mask: mask.clone(),
+                    rle: String::new(),
+                    bbox: Default::default(),
+                });
+                originals.push(Some((orig, mask)));
+            }
+            Err(error) => skipped.push(Skipped {
+                instance_id: orig.instance_id,
+                error,
+            }),
+        }
+    }
 
     // The core returns its own instances, not indices: match each kept one
     // back to an unused input instance by (instance_id, confidence, mask),
     // so the original image is passed on.
-    let mut originals: Vec<Option<_>> = std::mem::take(&mut msg.instances)
-        .into_iter()
-        .zip(instances.iter().map(|i| i.mask.clone()))
-        .map(Some)
-        .collect();
     for kept in gate(config, instances) {
         let slot = originals.iter_mut().find(|o| {
             o.as_ref().is_some_and(|(orig, mask)| {
@@ -172,5 +189,15 @@ pub fn gate_message(
             msg.instances.push(orig);
         }
     }
-    Ok(msg)
+    (msg, skipped)
+}
+
+/// `skipped: <instance>; <instance>` for a DONE detail; empty when nothing
+/// was skipped.
+pub fn skipped_detail(skipped: &[Skipped]) -> String {
+    if skipped.is_empty() {
+        return String::new();
+    }
+    let items: Vec<String> = skipped.iter().map(ToString::to_string).collect();
+    format!("skipped: {}", items.join("; "))
 }
