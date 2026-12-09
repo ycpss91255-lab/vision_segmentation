@@ -13,25 +13,25 @@
 - 輸入：後端輸出的 `SegmentationResult`，是物體的清單，每個物體有 `instance_id`、`confidence` 和二值 `mask`。
 - 輸出：過濾後的 `SegmentationResult`：信心低於門檻的物體被移除，再套用選擇模式（全部／最高一個／前 N 個），每個留下的物體重新計算 `rle`（COCO RLE）與 `bbox`。
 
-收發 `SegmentationResult` 訊息是預定的 ROS 2 外層（尚未實作）；目前核心處理的是 `Vec<Instance>`。
+ROS 2 node `confidence_gate`（套件 `confidence_gate_ros`）訂閱 `~/input/segmentation`、發布 `~/output/gated`。node 一律由 `pipeline_scheduler` 透過 `pipeline_scheduler_step`（v0.1.1）指揮，沒有獨立模式：ONCE 處理與指令 `request_id` 相同的輸入並回報 DONE，CONTINUOUS 在 start 與 stop 之間處理每一則，接線公告可以搬動兩個 port。mask 必須是 `mono8`；mask 不合法的物體會被跳過（記錄 warning，並在 ONCE 的 DONE detail 列為 `skipped: instance <id>: <原因>`），其餘照常處理。參數與預設值見 [modules/confidence_gate/config/confidence_gate.param.yaml](../modules/confidence_gate/config/confidence_gate.param.yaml)（`processing.confidence_threshold` 0.0、`processing.selection` `all`、`processing.top_n` 1；排程器用 `scheduler.*`）。
 
-行為、參數、RLE 格式與錯誤請見 [core/README.md](../core/README.md)。
+行為、參數、RLE 格式與錯誤請見 [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md)。
 
 ## 現況
 
 | 部分 | 狀態 |
 |---|---|
-| 純 Rust 核心（`core/`，不依賴 ROS） | 完成，見 [core/README.md](../core/README.md) |
-| ROS 2 外層、參數檔、排程器整合 | 等範本 ycpss91255-lab/ros_node-rs#1 與 ycpss91255-lab/vision_interfaces#1 |
+| 純 Rust 核心（`modules/confidence_gate/core/`，不依賴 ROS） | 完成，見 [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) |
+| ROS 2 node、參數檔與 schema、`module.toml`（`modules/confidence_gate/`） | 完成 |
+| 排程器整合（`pipeline_scheduler_step` v0.1.1） | 完成 |
 
 ## 開發
 
-所有建置與測試都在 Docker 內執行（dev 映像 `docker/Dockerfile.dev`），主機上不安裝任何東西。需要 `docker` 和 `just`。
+所有建置與測試都在 Docker 內執行（模組使用共用映像 `ros_node-rs:main-rust-base`），主機上不安裝任何東西。需要 `docker` 和 `just`。
 
 ```bash
-just test       # cargo test --workspace
-just lint       # cargo fmt --check、cargo clippy -D warnings
-just test-repo  # repo 結構測試（tests/repo_layout_test.sh）
+just test       # repo 規格測試（test/bats/repo），再跑各模組的 cargo test
+just lint       # 各模組：cargo fmt --check、cargo clippy -D warnings
 ```
 
 CI 的 `gate` job 執行同樣三個指令。

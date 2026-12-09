@@ -13,25 +13,25 @@ pipeline 内の位置：**セグメンテーションバックエンド（`seggp
 - 入力：バックエンドが出力する `SegmentationResult`。物体のリストで、各物体は `instance_id`、`confidence`、二値 `mask` を持ちます。
 - 出力：フィルタ後の `SegmentationResult`。信頼度がしきい値未満の物体を除き、選択モード（全部／最も高い 1 つ／上位 N 個）を適用し、残った各物体の `rle`（COCO RLE）と `bbox` を計算し直します。
 
-`SegmentationResult` メッセージの送受信は予定している ROS 2 ラッパー（未実装）の役割で、現在のコアは `Vec<Instance>` を扱います。
+ROS 2 node `confidence_gate`（パッケージ `confidence_gate_ros`）は `~/input/segmentation` を購読し、`~/output/gated` に発行します。node は常に `pipeline_scheduler` から `pipeline_scheduler_step`（v0.1.1）経由で指揮され、単独モードはありません。ONCE はコマンドの `request_id` と一致する入力を処理して DONE を報告し、CONTINUOUS は start から stop までの全入力を処理します。接続公告で両方の port を移動できます。mask は `mono8` である必要があり、不正な mask の物体はスキップされ（warning を記録し、ONCE の DONE detail に `skipped: instance <id>: <理由>` として列挙）、残りは通常どおり処理されます。パラメータと既定値は [modules/confidence_gate/config/confidence_gate.param.yaml](../modules/confidence_gate/config/confidence_gate.param.yaml) を参照（`processing.confidence_threshold` 0.0、`processing.selection` `all`、`processing.top_n` 1。スケジューラ用は `scheduler.*`）。
 
-動作、パラメータ、RLE 形式、エラーは [core/README.md](../core/README.md) を参照してください。
+動作、パラメータ、RLE 形式、エラーは [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) を参照してください。
 
 ## 現状
 
 | 部分 | 状態 |
 |---|---|
-| 純 Rust コア（`core/`、ROS 非依存） | 完了。[core/README.md](../core/README.md) を参照 |
-| ROS 2 ラッパー、パラメータファイル、スケジューラ統合 | テンプレート ycpss91255-lab/ros_node-rs#1 と ycpss91255-lab/vision_interfaces#1 待ち |
+| 純 Rust コア（`modules/confidence_gate/core/`、ROS 非依存） | 完了。[modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) を参照 |
+| ROS 2 node、パラメータファイルと schema、`module.toml`（`modules/confidence_gate/`） | 完了 |
+| スケジューラ統合（`pipeline_scheduler_step` v0.1.1） | 完了 |
 
 ## 開発
 
-ビルドとテストはすべて Docker 内で実行します（dev イメージ `docker/Dockerfile.dev`）。ホストには何もインストールしません。`docker` と `just` が必要です。
+ビルドとテストはすべて Docker 内で実行します（モジュールは共有イメージ `ros_node-rs:main-rust-base` を使用）。ホストには何もインストールしません。`docker` と `just` が必要です。
 
 ```bash
-just test       # cargo test --workspace
-just lint       # cargo fmt --check、cargo clippy -D warnings
-just test-repo  # repo 構造テスト（tests/repo_layout_test.sh）
+just test       # repo 仕様テスト（test/bats/repo）、続いて各モジュールの cargo test
+just lint       # 各モジュール：cargo fmt --check、cargo clippy -D warnings
 ```
 
 CI の `gate` job が同じ 3 つのコマンドを実行します。

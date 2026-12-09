@@ -1,0 +1,38 @@
+# Repo default parameters of confidence_gate: every default lives here, not in code.
+/**:
+  ros__parameters:
+    topics:
+      input:
+        segmentation: ~/input/segmentation
+      output:
+        gated: ~/output/gated
+    # Between processing stages: reliable, volatile, keep last.
+    qos:
+      input:
+        segmentation:
+          reliability: reliable
+          durability: volatile
+          history: keep_last
+          depth: 10
+      output:
+        gated:
+          reliability: reliable
+          durability: volatile
+          history: keep_last
+          depth: 10
+    processing:
+      # Instances below this confidence are dropped (0.0 keeps all).
+      confidence_threshold: 0.0
+      # all | best | top_n
+      selection: all
+      # Instances kept when selection is top_n.
+      top_n: 1
+    # Pipeline scheduler (pipeline_scheduler_step): the scheduler node's full
+    # name, this node's step name, whether Wiring announcements move the
+    # ports, and how many request_ids are kept per paired input.
+    scheduler:
+      node: /vision/pipeline_scheduler
+      step: confidence_gate
+      wiring:
+        enabled: true
+      input_buffer: 8

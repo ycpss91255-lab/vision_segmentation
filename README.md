@@ -13,25 +13,25 @@ Position in the pipeline: directly **after the segmentation backend** (`seggpt-r
 - Input: a `SegmentationResult` from the backend — a list of instances, each with `instance_id`, `confidence` and a binary `mask`.
 - Output: a filtered `SegmentationResult` — instances below the confidence threshold are dropped, the selection mode (all / best one / top N) is applied, and every kept instance gets a freshly computed `rle` (COCO RLE) and `bbox`.
 
-The `SegmentationResult` message in/out is the planned ROS 2 wrapper (not built yet); today the core works on a plain `Vec<Instance>`.
+The ROS 2 node `confidence_gate` (package `confidence_gate_ros`) subscribes `~/input/segmentation` and publishes `~/output/gated`. It is always directed by `pipeline_scheduler` through `pipeline_scheduler_step` (v0.1.1; no standalone mode): ONCE gates the input with the command's `request_id` and reports DONE, CONTINUOUS gates every input from start to stop, and a Wiring announcement can move both ports. Masks must be `mono8`; an instance with an invalid mask is skipped (warning logged, listed in the ONCE DONE detail as `skipped: instance <id>: <reason>`) and the rest are gated as usual. Parameters and defaults: [modules/confidence_gate/config/confidence_gate.param.yaml](modules/confidence_gate/config/confidence_gate.param.yaml) (`processing.confidence_threshold` 0.0, `processing.selection` `all`, `processing.top_n` 1; `scheduler.*` for the scheduler).
 
-Behaviour, parameters, RLE format and errors are described in [core/README.md](core/README.md).
+Behaviour, parameters, RLE format and errors are described in [modules/confidence_gate/core/README.md](modules/confidence_gate/core/README.md).
 
 ## Status
 
 | Part | State |
 |---|---|
-| Pure-Rust core (`core/`, no ROS dependency) | done — see [core/README.md](core/README.md) |
-| ROS 2 wrapper, parameter file, scheduler integration | waiting on the template ycpss91255-lab/ros_node-rs#1 and ycpss91255-lab/vision_interfaces#1 |
+| Pure-Rust core (`modules/confidence_gate/core/`, no ROS dependency) | done — see [modules/confidence_gate/core/README.md](modules/confidence_gate/core/README.md) |
+| ROS 2 node, parameter file + schema, `module.toml` (`modules/confidence_gate/`) | done |
+| Scheduler integration (`pipeline_scheduler_step` v0.1.1) | done |
 
 ## Development
 
-All builds and tests run inside Docker (dev image `docker/Dockerfile.dev`); nothing is installed on the host. Requires `docker` and `just`.
+All builds and tests run inside Docker (modules use the shared image `ros_node-rs:main-rust-base`); nothing is installed on the host. Requires `docker` and `just`.
 
 ```bash
-just test       # cargo test --workspace
-just lint       # cargo fmt --check, cargo clippy -D warnings
-just test-repo  # repo layout test (tests/repo_layout_test.sh)
+just test       # repo specs (test/bats/repo), then each module's cargo test
+just lint       # each module: cargo fmt --check, cargo clippy -D warnings
 ```
 
 CI runs the same three commands in the `gate` job.
