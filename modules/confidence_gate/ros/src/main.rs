@@ -4,7 +4,10 @@
 //! gate (confidence_gate_ros::processing).
 //!
 //! The node is always directed by the pipeline scheduler through the
-//! integration package pipeline_scheduler_step (no standalone mode):
+//! integration package pipeline_scheduler_step (no standalone mode). The
+//! package filters commands by step, keeps ONCE and CONTINUOUS apart and
+//! reports STARTED / DONE / FAILED (pipeline_scheduler doc/contract.md,
+//! 5.2); this node only gates and publishes:
 //! - ONCE: the input is paired by `header.request_id`; the gated result for
 //!   that request is published and DONE reported. Skipped instances (mask
 //!   not valid mono8) are named in the DONE detail.
@@ -18,7 +21,7 @@
 //! mono8 is skipped with a warning; the rest are gated as usual.
 
 use std::process::ExitCode;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use confidence_gate_core::GateConfig;
 use confidence_gate_ros::logging::THROTTLE_PERIOD;
@@ -70,8 +73,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         output_qos.profile(),
     )?);
 
-    // Request id of the running CONTINUOUS mode, if any.
-    let continuous: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let continuous = Arc::new(ContinuousRun::default());
     {
         let continuous = Arc::clone(&continuous);
         let publisher = Arc::clone(&publisher);
@@ -84,11 +86,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             // Every message; published only while CONTINUOUS runs (a ONCE
             // gets its input through the package).
             move |msg: SegmentationResult| {
-                if continuous.lock().unwrap().is_none() {
+                if !continuous.is_running() {
                     return;
                 }
-                // Errors in CONTINUOUS are logged, never reported (5.2).
-                if let Err(e) = handle(&config, &publisher, &logger, msg) {
+                // Errors in CONTINUOUS are logged, never reported (contract 5.2).
+                if let Err(e) = gate_and_publish(&config, &publisher, &logger, msg) {
                     log_error!(logger.throttle(THROTTLE_PERIOD), "{e}");
                 }
             },
@@ -103,7 +105,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 req.failed("input 'segmentation' missing although paired");
                 return;
             };
-            match handle(&config, &publisher, &logger, (*msg).clone()) {
+            // An empty detail reports a plain DONE (contract 5.2).
+            match gate_and_publish(&config, &publisher, &logger, (*msg).clone()) {
                 Ok(detail) => req.done_with(&detail),
                 Err(e) => req.failed(&e),
             }
@@ -114,13 +117,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let on_start = Arc::clone(&continuous);
         let on_stop = Arc::clone(&continuous);
         step.on_continuous(
-            move |run: ContinuousStart| *on_start.lock().unwrap() = Some(run.request_id),
-            move |request_id: &str| {
-                let mut c = on_stop.lock().unwrap();
-                if c.as_deref() == Some(request_id) {
-                    *c = None;
-                }
-            },
+            move |run: ContinuousStart| on_start.start(run.request_id),
+            move |request_id: &str| on_stop.stop(request_id),
         );
     }
 
@@ -133,10 +131,38 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// The running CONTINUOUS mode, if any: the request id that started it.
+/// The package calls `stop(old)` before `start(new)`, so at most one runs.
+#[derive(Default)]
+struct ContinuousRun(Mutex<Option<String>>);
+
+impl ContinuousRun {
+    fn start(&self, request_id: String) {
+        *self.lock() = Some(request_id);
+    }
+
+    /// Ends the run only if `request_id` is the one running.
+    fn stop(&self, request_id: &str) {
+        let mut running = self.lock();
+        if running.as_deref() == Some(request_id) {
+            *running = None;
+        }
+    }
+
+    fn is_running(&self) -> bool {
+        self.lock().is_some()
+    }
+
+    // No code panics while holding the lock; recover the value anyway.
+    fn lock(&self) -> MutexGuard<'_, Option<String>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
 /// Gates one message and publishes it. Skipped instances are logged as
 /// warnings; returns the DONE detail naming them (empty when none), or the
 /// publish error.
-fn handle(
+fn gate_and_publish(
     config: &GateConfig,
     publisher: &OutputPort<SegmentationResult>,
     logger: &Logger,

@@ -13,7 +13,7 @@ pipeline 内の位置：**セグメンテーションバックエンド（`seggp
 - 入力：バックエンドが出力する `SegmentationResult`。物体のリストで、各物体は `instance_id`、`confidence`、二値 `mask` を持ちます。
 - 出力：フィルタ後の `SegmentationResult`。信頼度がしきい値未満の物体を除き、選択モード（全部／最も高い 1 つ／上位 N 個）を適用し、残った各物体の `rle`（COCO RLE）と `bbox` を計算し直します。
 
-ROS 2 node `confidence_gate`（パッケージ `confidence_gate_ros`）は `~/input/segmentation` を購読し、`~/output/gated` に発行します。mask は `mono8` である必要があり、現在は不正な mask を含むメッセージを丸ごと破棄して error を記録します（暫定）。パラメータと既定値は [modules/confidence_gate/config/confidence_gate.param.yaml](../modules/confidence_gate/config/confidence_gate.param.yaml) を参照（`processing.confidence_threshold` 0.0、`processing.selection` `all`、`processing.top_n` 1）。
+ROS 2 node `confidence_gate`（パッケージ `confidence_gate_ros`）は `~/input/segmentation` を購読し、`~/output/gated` に発行します。node は常に `pipeline_scheduler` から `pipeline_scheduler_step`（v0.1.1）経由で指揮され、単独モードはありません。ONCE はコマンドの `request_id` と一致する入力を処理して DONE を報告し、CONTINUOUS は start から stop までの全入力を処理します。接続公告で両方の port を移動できます。mask は `mono8` である必要があり、不正な mask の物体はスキップされ（warning を記録し、ONCE の DONE detail に `skipped: instance <id>: <理由>` として列挙）、残りは通常どおり処理されます。パラメータと既定値は [modules/confidence_gate/config/confidence_gate.param.yaml](../modules/confidence_gate/config/confidence_gate.param.yaml) を参照（`processing.confidence_threshold` 0.0、`processing.selection` `all`、`processing.top_n` 1。スケジューラ用は `scheduler.*`）。
 
 動作、パラメータ、RLE 形式、エラーは [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) を参照してください。
 
@@ -23,7 +23,7 @@ ROS 2 node `confidence_gate`（パッケージ `confidence_gate_ros`）は `~/in
 |---|---|
 | 純 Rust コア（`modules/confidence_gate/core/`、ROS 非依存） | 完了。[modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) を参照 |
 | ROS 2 node、パラメータファイルと schema、`module.toml`（`modules/confidence_gate/`） | 完了 |
-| スケジューラ統合 | ycpss91255-lab/pipeline_scheduler#2 待ち |
+| スケジューラ統合（`pipeline_scheduler_step` v0.1.1） | 完了 |
 
 ## 開発
 

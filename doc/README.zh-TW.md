@@ -13,7 +13,7 @@
 - 輸入：後端輸出的 `SegmentationResult`，是物體的清單，每個物體有 `instance_id`、`confidence` 和二值 `mask`。
 - 輸出：過濾後的 `SegmentationResult`：信心低於門檻的物體被移除，再套用選擇模式（全部／最高一個／前 N 個），每個留下的物體重新計算 `rle`（COCO RLE）與 `bbox`。
 
-ROS 2 node `confidence_gate`（套件 `confidence_gate_ros`）訂閱 `~/input/segmentation`、發布 `~/output/gated`。mask 必須是 `mono8`；目前 mask 不合法的訊息整則不發、記錄 error（暫定）。參數與預設值見 [modules/confidence_gate/config/confidence_gate.param.yaml](../modules/confidence_gate/config/confidence_gate.param.yaml)（`processing.confidence_threshold` 0.0、`processing.selection` `all`、`processing.top_n` 1）。
+ROS 2 node `confidence_gate`（套件 `confidence_gate_ros`）訂閱 `~/input/segmentation`、發布 `~/output/gated`。node 一律由 `pipeline_scheduler` 透過 `pipeline_scheduler_step`（v0.1.1）指揮，沒有獨立模式：ONCE 處理與指令 `request_id` 相同的輸入並回報 DONE，CONTINUOUS 在 start 與 stop 之間處理每一則，接線公告可以搬動兩個 port。mask 必須是 `mono8`；mask 不合法的物體會被跳過（記錄 warning，並在 ONCE 的 DONE detail 列為 `skipped: instance <id>: <原因>`），其餘照常處理。參數與預設值見 [modules/confidence_gate/config/confidence_gate.param.yaml](../modules/confidence_gate/config/confidence_gate.param.yaml)（`processing.confidence_threshold` 0.0、`processing.selection` `all`、`processing.top_n` 1；排程器用 `scheduler.*`）。
 
 行為、參數、RLE 格式與錯誤請見 [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md)。
 
@@ -23,7 +23,7 @@ ROS 2 node `confidence_gate`（套件 `confidence_gate_ros`）訂閱 `~/input/se
 |---|---|
 | 純 Rust 核心（`modules/confidence_gate/core/`，不依賴 ROS） | 完成，見 [modules/confidence_gate/core/README.md](../modules/confidence_gate/core/README.md) |
 | ROS 2 node、參數檔與 schema、`module.toml`（`modules/confidence_gate/`） | 完成 |
-| 排程器整合 | 等 ycpss91255-lab/pipeline_scheduler#2 |
+| 排程器整合（`pipeline_scheduler_step` v0.1.1） | 完成 |
 
 ## 開發
 
