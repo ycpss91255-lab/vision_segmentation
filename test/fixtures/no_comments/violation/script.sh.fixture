@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# leading comment
+echo "a" # trailing
+x=1;# after semicolon
+cat <<'END'
+# heredoc
+END
+  # indented
+echo ${#x} done # after param length

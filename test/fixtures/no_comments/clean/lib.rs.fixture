@@ -1,0 +1,18 @@
+#![forbid(unsafe_code)]
+
+#[derive(Debug)]
+pub struct Tag<'a> {
+    pub name: &'a str,
+}
+
+pub fn samples() -> Vec<String> {
+    let url = "https://example.com/a#frag";
+    let slashes = "// not a comment";
+    let block = "/* not a comment */";
+    let raw = r##"he said "# //" "##;
+    let hash = '#';
+    let quote = '\'';
+    let slash = '/';
+    let escaped = "a \" // still a string";
+    vec![url.into(), slashes.into(), block.into(), raw.into(), hash.to_string(), quote.to_string(), slash.to_string(), escaped.into()]
+}

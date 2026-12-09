@@ -1,0 +1,13 @@
+# header
+name: ci # trailing
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # step note
+      - run: |
+          # shell comment in run
+          echo "a # b" # trailing shell
+      - with:
+          text: "# value"

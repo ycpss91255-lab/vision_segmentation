@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2034
+set -euo pipefail
+count=$#
+len=${#count}
+trimmed=${PWD##*/}
+url="https://example.com/a#frag"
+literal='# not a comment'
+word=a#b
+base=$((16#ff))
+cat <<'END'
+# inside a heredoc
+END
+cat <<-END
+	# inside a tab heredoc
+	END
+out="$(echo "a # b")"
+echo "${count} ${len} ${trimmed} ${url} ${literal} ${word} ${base} ${out}" \#escaped

@@ -1,0 +1,11 @@
+//! crate doc
+/// item doc
+pub fn f() -> u8 {
+    let s = "// fine"; // trailing
+    /* block
+       still block */
+    let c = '"';
+    1 /* inline */ + 1
+}
+/* outer /* inner */ still outer */
+fn g<'a>(x: &'a str) -> &'a str { x } // after lifetime

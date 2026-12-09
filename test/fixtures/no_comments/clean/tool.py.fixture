@@ -1,0 +1,6 @@
+#!/usr/bin/env python3
+URL = "https://example.com/a#frag"
+TEXT = """
+# inside a string
+"""
+print(URL, TEXT, "#", '#')

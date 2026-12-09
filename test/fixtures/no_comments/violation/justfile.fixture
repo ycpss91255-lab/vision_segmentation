@@ -1,0 +1,4 @@
+# recipe doc
+build:
+    # inside recipe
+    echo hi # trailing

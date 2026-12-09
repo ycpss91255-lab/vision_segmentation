@@ -1,0 +1,10 @@
+[package]
+name = "demo"
+description = "a # in a string"
+homepage = 'https://example.com/a#frag'
+notes = """
+# not a comment \"""
+"""
+raw = '''
+# also not a comment
+'''
