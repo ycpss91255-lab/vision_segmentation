@@ -335,7 +335,7 @@ PY
 }
 
 @test "reject: scheduler.wiring.enabled as a string" {
-  lint "${RP}.scheduler.wiring.enabled = \"yes\""
+  lint "${RP}.scheduler.wiring.enabled = \"maybe\""
   rejected scheduler.wiring.enabled
 }
 
