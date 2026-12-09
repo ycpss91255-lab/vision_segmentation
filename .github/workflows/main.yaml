@@ -11,12 +11,6 @@ on:
 
 jobs:
   merge-group-trust:
-    # The single source of build-worker's merge_group_same_repo. A
-    # merge_group payload names no head repository, so the worker skips the
-    # build on a merge-queue run unless the caller passes 'true' (base#1587).
-    # base's merge_group_trust.sh asks the merge queue whether every pull
-    # request in the group is from this repository; it fails closed
-    # (same_repo=false, exit 0). Other events need no answer.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -40,32 +34,21 @@ jobs:
         run: bash ./.base/script/ci/merge_group_trust.sh >> "${GITHUB_OUTPUT}"
 
   call-docker-build:
-    # One build per module (pool repo): modules/<module>/Dockerfile, image
-    # named after the module. Each module Dockerfile defaults BASE_IMAGE to
-    # the shared ros_node-rs:main-rust-base image, so no build arg is passed.
     needs: merge-group-trust
     strategy:
       fail-fast: false
       matrix:
         module: [confidence_gate]
-    # The build worker checks out and builds; it pushes no image, so the
-    # call stays read-only. A called workflow can only narrow this grant.
     permissions:
       contents: read
     uses: ycpss91255-lab/base/.github/workflows/build-worker.yaml@v0.43.0-rc9
     with:
       image_name: ${{ matrix.module }}
       context_path: modules/${{ matrix.module }}
-      # Run the build on merge-queue runs too; see merge-group-trust.
       merge_group_same_repo: ${{ needs.merge-group-trust.outputs.same_repo }}
-      # D15: amd64 + arm64 (base maps each to a native GitHub-hosted runner).
       platforms: linux/amd64,linux/arm64
 
   gate:
-    # The single required check: a plain job (no reusable call, no matrix)
-    # so the check is named exactly `gate`. `if: always()` so a failed or
-    # cancelled build fails the gate instead of skipping it (a skipped
-    # required check counts as passing).
     name: gate
     if: always()
     needs: [merge-group-trust, call-docker-build]
@@ -97,10 +80,8 @@ jobs:
           JUST_VERSION: ${{ steps.just-pin.outputs.version }}
         run: ./.base/script/ci/install-just.sh "${JUST_VERSION}"
 
-      # Repo specs (test/bats/repo) and each module's cargo test + node specs.
       - name: just test
         run: just test
 
-      # param_no_default on every module, then each module's fmt + clippy.
       - name: just lint
         run: just lint

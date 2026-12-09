@@ -1,5 +1,3 @@
-# Pin the image name: under ~/vision_ws the default rules resolve to
-# "vision" (suffix:_ws), which every repo in the workspace would share.
 [[image.rules]]
 rule = "string:vision_segmentation"
 

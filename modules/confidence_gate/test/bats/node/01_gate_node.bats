@@ -1,26 +1,4 @@
 #!/usr/bin/env bats
-# #21 node confidence_gate, end to end: a vision_interfaces/SegmentationResult
-# on ~/input/segmentation comes out filtered on ~/output/gated. The node is
-# always driven by the scheduler: these specs put it into CONTINUOUS first
-# (exchange -> continuous_on, fake scheduler on the repo param file's
-# scheduler.node / scheduler.step).
-#
-# - header and prompt_name are passed on unchanged; each kept instance keeps
-#   instance_id, confidence and mask, and gets a fresh rle (COCO compressed
-#   counts, core/README.md) and bbox (RegionOfInterest, do_rectify false).
-# - processing.confidence_threshold / selection / top_n take effect.
-# - an empty instances array is published as an empty array.
-# - An instance whose mask is not valid mono8 (wrong encoding, data length
-#   != step * height) is skipped; the other instances are gated and
-#   published as usual, a warning is logged, the node keeps running (no
-#   FAILED in CONTINUOUS, contract 5.2)
-#   (coordinator 12-08: skip the failed items, report them; replaces the
-#   round-2 provisional "drop the whole message"). Under the scheduler the
-#   skipped ones go into the DONE detail (04_scheduler.bats).
-#
-# Known answer: mask 3x2, rows [0 255 255] [0 255 0] -> column-major counts
-# [2, 3, 1] -> rle "231", bbox (1, 0, 2, 2). All-zero 3x2 -> "6", (0,0,0,0);
-# all-255 3x2 -> "06", (0, 0, 3, 2).
 
 setup_file() {
   load node_helper
@@ -40,7 +18,6 @@ KNOWN='{"id": 1, "conf": 0.6, "w": 3, "h": 2, "rows": [[0, 255, 255], [0, 255, 0
 EMPTY='{"id": 2, "conf": 0.3, "w": 3, "h": 2, "rows": [[0, 0, 0], [0, 0, 0]]}'
 FULL='{"id": 3, "conf": 0.9, "w": 3, "h": 2, "rows": [[255, 255, 255], [255, 255, 255]]}'
 
-# msg <request_id> <instances json...>: input JSON with a fixed header.
 msg() {
   local id="$1" insts
   shift
@@ -115,8 +92,6 @@ ids() { json_get "${GOT}" '[i["id"] for i in m["instances"]]'; }
   [ "$(json_get "${GOT}" 'm["request_id"]')" = "r8" ]
 }
 
-# --- parameters take effect --------------------------------------------------------
-
 @test "confidence_threshold 0.5: instances below it are removed, order kept" {
   start_node -p processing.confidence_threshold:=0.5
   exchange "$(msg r9 "${KNOWN}" "${EMPTY}" "${FULL}")"
@@ -155,14 +130,9 @@ ids() { json_get "${GOT}" '[i["id"] for i in m["instances"]]'; }
   [ "$(ids)" = "[3]" ]
 }
 
-# --- invalid mask: skip the instance, keep the rest -----------------------------
-
 RGB8='{"id": 9, "conf": 0.9, "w": 1, "h": 1, "encoding": "rgb8", "data": [0, 0, 0], "step": 3}'
 SHORT='{"id": 8, "conf": 0.95, "w": 3, "h": 2, "step": 3, "data": [0, 255, 0, 255]}'
 
-# bad_mask_skipped <bad instance json> <bad id>: the message is published
-# without the bad instance, the others gated as usual; a warning naming the
-# instance is logged; the node still serves the next message.
 bad_mask_skipped() {
   start_node
   exchange "$(msg bad "${KNOWN}" "$1" "${FULL}")"

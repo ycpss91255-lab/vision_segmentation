@@ -1,0 +1,22 @@
+name: ci
+on: [push]
+env:
+  URL: https://example.com/a#frag
+  QUOTED: "a # b"
+  SINGLE: 'it''s # fine'
+  TAG: a#b
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hash in values
+        run: |
+          # shellcheck disable=SC2086
+          echo "a # b" ${URL}
+          cat <<'END'
+          # heredoc text
+          END
+      - name: Folded text
+        with:
+          body: |
+            # a markdown heading, not code

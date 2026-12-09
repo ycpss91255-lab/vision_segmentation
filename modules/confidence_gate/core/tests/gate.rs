@@ -1,21 +1,13 @@
-//! gate(): drop confidence < threshold (equal is kept; NaN is dropped), select All/Best/TopN,
-//! and fill rle (COCO string) + bbox on every instance returned.
-//! Ordering: All keeps input order; Best/TopN sort by confidence descending,
-//! ties by instance_id ascending. Empty-mask instances are kept (lead gap #2).
-
 use confidence_gate_core::{gate, BBox, GateConfig, Instance, Mask, Selection};
 
 fn cfg(threshold: f32, selection: Selection) -> GateConfig {
     GateConfig::new(threshold, selection).unwrap()
 }
 
-/// 3 wide x 2 high, row-major 0 1 1 / 0 0 1.
-/// Known answers: rle counts [2,1,1,2] -> "2111"; bbox (1, 0, 2, 2).
 fn mask_3x2() -> Mask {
     Mask::new(3, 2, vec![0, 1, 1, 0, 0, 1]).unwrap()
 }
 
-/// Input instance as it arrives from the backend: rle/bbox not yet filled.
 fn inst(instance_id: u32, confidence: f32) -> Instance {
     Instance {
         instance_id,
@@ -29,8 +21,6 @@ fn inst(instance_id: u32, confidence: f32) -> Instance {
 fn ids(out: &[Instance]) -> Vec<u32> {
     out.iter().map(|i| i.instance_id).collect()
 }
-
-// ---------- first slice ----------
 
 #[test]
 fn first_slice_one_instance_above_threshold_passes_with_rle_and_bbox() {
@@ -75,8 +65,6 @@ fn stale_rle_and_bbox_are_overwritten() {
     );
 }
 
-// ---------- threshold ----------
-
 #[test]
 fn below_threshold_is_removed() {
     let out = gate(&cfg(0.5, Selection::All), vec![inst(1, 0.49)]);
@@ -91,8 +79,6 @@ fn equal_to_threshold_is_kept() {
 
 #[test]
 fn nan_confidence_is_removed_without_error() {
-    // Lead decision: NaN confidence counts as below threshold (dropped, no error),
-    // even with threshold 0 and in every selection mode.
     for sel in [Selection::All, Selection::Best, Selection::TopN(3)] {
         let out = gate(&cfg(0.0, sel), vec![inst(1, f32::NAN), inst(2, 0.6)]);
         assert_eq!(ids(&out), vec![2], "{sel:?}");
@@ -121,8 +107,6 @@ fn empty_input_gives_empty_output() {
     }
 }
 
-// ---------- All ----------
-
 #[test]
 fn all_keeps_every_passing_instance_in_input_order() {
     let input = vec![inst(3, 0.6), inst(1, 0.2), inst(2, 0.95), inst(4, 0.5)];
@@ -130,8 +114,6 @@ fn all_keeps_every_passing_instance_in_input_order() {
     assert_eq!(ids(&out), vec![3, 2, 4]);
     assert!(out.iter().all(|o| o.rle == "2111"));
 }
-
-// ---------- Best ----------
 
 #[test]
 fn best_returns_single_most_confident() {
@@ -165,15 +147,12 @@ fn best_with_nothing_above_threshold_is_empty() {
 
 #[test]
 fn best_ignores_higher_confidence_that_was_filtered() {
-    // Threshold applies before selection; nothing to "steal" from below.
     let out = gate(
         &cfg(0.5, Selection::Best),
         vec![inst(1, 0.3), inst(2, 0.55)],
     );
     assert_eq!(ids(&out), vec![2]);
 }
-
-// ---------- TopN ----------
 
 #[test]
 fn top_n_returns_n_most_confident_descending() {
@@ -221,8 +200,6 @@ fn top_n_fills_rle_and_bbox_on_every_output() {
     }
 }
 
-// ---------- empty masks ----------
-
 #[test]
 fn empty_mask_instance_is_kept_with_zero_bbox_and_background_rle() {
     let i = Instance {
@@ -240,7 +217,7 @@ fn empty_mask_instance_is_kept_with_zero_bbox_and_background_rle() {
     let out = gate(&cfg(0.5, Selection::All), vec![i]);
     assert_eq!(out.len(), 1);
     assert_eq!(out[0].bbox, BBox::default());
-    assert_eq!(out[0].rle, "6"); // counts [6]
+    assert_eq!(out[0].rle, "6");
 }
 
 #[test]
@@ -255,5 +232,5 @@ fn zero_sized_mask_instance_does_not_panic() {
     let out = gate(&cfg(0.5, Selection::All), vec![i]);
     assert_eq!(out.len(), 1);
     assert_eq!(out[0].bbox, BBox::default());
-    assert_eq!(out[0].rle, "0"); // counts [0]
+    assert_eq!(out[0].rle, "0");
 }

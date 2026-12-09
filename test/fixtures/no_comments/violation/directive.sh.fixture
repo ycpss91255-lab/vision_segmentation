@@ -1,0 +1,5 @@
+#!/bin/sh
+# shellcheck disable=SC2016 # single quotes on purpose
+echo '$HOME'
+# hadolint ignore=DL3018 # trailing note
+# shellcheck disable=SC2034

@@ -1,15 +1,10 @@
 #!/usr/bin/env bats
-# #21 module.toml of the confidence gate (format: pipeline_scheduler
-# doc/contract.md section 2). Provisional ports from the #21 decision:
-# input `segmentation`, output `gated`, both
-# vision_interfaces/msg/SegmentationResult (v0.1.0).
 
 setup() {
   load test_helper
   MT="${MOD}/module.toml"
 }
 
-# Run a python check on the parsed module.toml (`d`); prints its output.
 mt() {
   run python3 -I - "${MT}" "$1" <<'PY'
 import sys, tomllib

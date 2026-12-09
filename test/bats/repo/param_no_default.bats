@@ -1,12 +1,4 @@
 #!/usr/bin/env bats
-# #21 the template's param_no_default lint (ros_node-rs script/lint/
-# param_no_default.sh, copied as is; fixtures test/fixtures/param_lint from
-# the template): no parameter default written in code -- defaults live only
-# in config/<node>.param.yaml. Root `just lint` runs it on every module.
-#
-#   sh script/lint/param_no_default.sh <dir>...
-#     violation: "<file>:<line>: <reason>" per violation, exit 1
-#     clean: exit 0; nonexistent path / no argument: exit 2
 
 setup() {
   load test_helper
@@ -68,4 +60,13 @@ lint() {
   run just --justfile "${VS_SRC}/justfile" --working-directory "${VS_SRC}" --dry-run lint
   echo "${output}"
   grep -qF 'script/lint/param_no_default.sh' <<<"${output}"
+}
+
+@test "param_no_default.sh runs script/lint/param_no_default.awk with awk -f, no inline awk program" {
+  local awk_file="${VS_SRC}/script/lint/param_no_default.awk"
+  [ -f "${awk_file}" ] || vs_fail "missing script/lint/param_no_default.awk"
+  grep -qE 'awk +-f +.*param_no_default\.awk' "${LINT}" || vs_fail "param_no_default.sh does not run awk -f param_no_default.awk"
+  if grep -nE "awk +(\"\\\$|'|\\\$)" "${LINT}"; then
+    vs_fail "param_no_default.sh passes an inline awk program"
+  fi
 }

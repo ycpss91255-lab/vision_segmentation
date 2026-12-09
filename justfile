@@ -1,17 +1,9 @@
-# All builds and tests run inside Docker (workspace rules). CARGO_HOME and
-# target/ stay inside the repo (both gitignored).
-
-# Spec image for test/bats/repo: test-tools of the .base version + PyYAML/jsonschema.
 spec_image := "vision_segmentation-spec"
 test_tools_image := "ghcr.io/ycpss91255-lab/test-tools:" + trim(read(justfile_directory() / ".base/.version"))
 
-# Build the spec image
 spec-image:
     docker build -q -t {{spec_image}} --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -f test/docker/Dockerfile.spec test/docker
 
-# Repo specs (test/bats/repo, in the spec image with the repo mounted
-# read-only), then each module's own `just test`. Extra args go to bats,
-# e.g. `just test --filter schema`.
 [positional-arguments]
 test *args: spec-image
     #!/usr/bin/env bash
@@ -26,9 +18,6 @@ test *args: spec-image
     done
     exit "$rc"
 
-# No parameter default in code (script/lint/param_no_default.sh on every
-# module's core and ros, in the spec image), then each module's own
-# `just lint` (fmt --check + clippy -D warnings, in Docker)
 lint: spec-image
     #!/usr/bin/env bash
     set -uo pipefail

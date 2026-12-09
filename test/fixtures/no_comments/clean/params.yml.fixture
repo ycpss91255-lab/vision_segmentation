@@ -1,0 +1,5 @@
+node:
+  ros__parameters:
+    topic: "/camera#1"
+    note: >-
+      # folded text, not a comment

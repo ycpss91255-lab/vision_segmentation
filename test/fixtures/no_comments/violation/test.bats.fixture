@@ -1,0 +1,6 @@
+#!/usr/bin/env bats
+# file header
+@test "x" {
+  # inside test
+  true
+}

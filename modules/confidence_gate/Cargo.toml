@@ -5,7 +5,6 @@ members = ["core", "ros"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-# rclrs 0.8's MSRV; the shared image ros_node-rs:main-rust-base pins the same toolchain.
 rust-version = "1.85"
 license = "Apache-2.0"
 publish = false
@@ -13,13 +12,7 @@ publish = false
 [workspace.dependencies]
 confidence_gate_core = { path = "core" }
 rclrs = "0.8"
-# Signal handling for a normal exit (confidence_gate_ros::shutdown); already
-# in the lock through rclrs.
 libc = "0.2"
-# confidence_gate_ros forwards `log` records to ROS logging.
 log = { version = "0.4", features = ["std"] }
-# Integration package: directed by the pipeline scheduler (StepCommand /
-# StepStatus / Wiring); same tag as pipeline_scheduler_msgs in the image.
 pipeline_scheduler_step = { git = "https://github.com/ycpss91255-lab/pipeline_scheduler", tag = "v0.1.1" }
-# Generated interface crates of the sourced ROS install.
 ros-env = "0.3"
