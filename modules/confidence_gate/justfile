@@ -1,46 +1,29 @@
-# confidence_gate module: everything runs in Docker (the shared image, see
-# Dockerfile). The repo is mounted at /ws so CARGO_HOME stays in the repo's
-# gitignored .cargo-home; cargo output goes to this module's target/.
 image := "vision_segmentation-confidence_gate:devel"
 test_image := "vision_segmentation-confidence_gate:test"
 repo := justfile_directory() / ".." / ".."
 test_tools_image := "ghcr.io/ycpss91255-lab/test-tools:" + trim(read(repo / ".base/.version"))
 cargo_run := "docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v \"" + repo + "\":/ws -w /ws/modules/confidence_gate -e CARGO_HOME=/ws/.cargo-home " + image + " bash -c"
-# ROS plus the interface bindings built into the image (vision_interfaces,
-# pipeline_scheduler_msgs).
 ros_env := "source /opt/ros/humble/setup.bash && source \"$VISION_INTERFACES_SETUP\" && source \"$PIPELINE_SCHEDULER_SETUP\""
-# rosidl_runtime_rs / rclrs / ros-env take their link search paths from
-# AMENT_PREFIX_PATH, but their build scripts only rerun when ROS_DISTRO
-# changes: when the image adds an interface install (a new prefix), a
-# cached target/ links without it ("cannot find -l<pkg>__rosidl_..."). So
-# rebuild those three crates whenever the prefix path differs from the one
-# target/ was built with.
-prefix_guard := "stamp=target/.ament_prefix_path; if [ \"$(cat $stamp 2>/dev/null)\" != \"$AMENT_PREFIX_PATH\" ]; then cargo clean -q -p rosidl_runtime_rs -p rclrs -p ros-env 2>/dev/null || true; mkdir -p target; printf %s \"$AMENT_PREFIX_PATH\" > $stamp; fi"
+clean_ros_link_crates_on_prefix_change := "stamp=target/.ament_prefix_path; if [ \"$(cat $stamp 2>/dev/null)\" != \"$AMENT_PREFIX_PATH\" ]; then cargo clean -q -p rosidl_runtime_rs -p rclrs -p ros-env 2>/dev/null || true; mkdir -p target; printf %s \"$AMENT_PREFIX_PATH\" > $stamp; fi"
 
 
-# Build the module image (devel stage)
 image:
     docker build -q --target devel --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -t {{image}} "{{justfile_directory()}}"
 
-# Build the node-spec image (devel-test stage: devel + bats)
 test-image:
     docker build -q --target devel-test --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -t {{test_image}} "{{justfile_directory()}}"
 
-# cargo test --workspace (core and ros), then the node specs
-# (test/bats/node: colcon build of the module, then the node end to end).
-# Extra args go to bats, e.g. `just test --filter top_n`.
 [positional-arguments]
 test *args: image test-image
     #!/usr/bin/env bash
     set -uo pipefail
     rc=0
-    {{cargo_run}} '{{ros_env}} && {{prefix_guard}} && cargo test --workspace --locked' || rc=$?
+    {{cargo_run}} '{{ros_env}} && {{clean_ros_link_crates_on_prefix_change}} && cargo test --workspace --locked' || rc=$?
     docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
         -v "{{repo}}:/ws:ro" -v "{{repo}}/.cargo-home:/cargo-home" -e CARGO_HOME=/cargo-home \
         -e CG_SRC=/ws/modules/confidence_gate \
         {{test_image}} bats --print-output-on-failure "$@" /ws/modules/confidence_gate/test/bats/node || rc=$?
     exit "$rc"
 
-# cargo fmt --check + cargo clippy (warnings are errors) in the container
 lint: image
-    {{cargo_run}} '{{ros_env}} && {{prefix_guard}} && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings'
+    {{cargo_run}} '{{ros_env}} && {{clean_ros_link_crates_on_prefix_change}} && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings'
