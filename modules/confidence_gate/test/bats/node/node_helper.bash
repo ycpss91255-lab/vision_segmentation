@@ -1,14 +1,3 @@
-# Shared helpers for the confidence_gate node specs. They run in the module
-# image's devel-test stage (shared Rust ROS 2 image + vision_interfaces
-# v0.1.0 + pipeline_scheduler_msgs v0.1.1 + bats) with the repo mounted
-# read-only; everything that writes goes to the scratch dir CG_WS inside
-# the container (adapted from the ros_node-rs template's
-# test/bats/unit/node_helper.bash).
-#
-# The module is colcon-built once per container run from a writable copy;
-# each node test runs on its own ROS_DOMAIN_ID (localhost only), under a
-# timeout, and node_teardown stops the node.
-
 CG_SRC="${CG_SRC:-$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)}"
 CG_WS="${CG_WS:-/tmp/cg_ws}"
 export CG_SRC CG_WS
@@ -28,16 +17,10 @@ IN_TOPIC=/t/confidence_gate/input/segmentation
 OUT_TOPIC=/t/confidence_gate/output/gated
 NODE_WS="${CG_WS}/node_ws"
 
-# The node is always driven by a scheduler (no standalone mode; coordinator
-# 12-09). The fake scheduler (sched_drive) uses the repo param file's
-# scheduler.node / scheduler.step, so a node started with only the repo
-# param file obeys it.
 SCHED_NODE=/vision/pipeline_scheduler
 SCHED_STEP=confidence_gate
 NODE_SRC="${CG_WS}/node_src"
 
-# colcon build a writable copy of the module once per container run;
-# records exit status and log.
 cg_build_once() {
   local ws="${NODE_WS}"
   if [[ ! -f "${ws}/build.status" ]]; then
@@ -59,8 +42,6 @@ cg_build_once() {
   fi
 }
 
-# Call from setup(): sources the install, sets the per-test node state.
-# <domain base>: ROS_DOMAIN_ID = base + test number (one base per file).
 node_setup() {
   if [[ -f "${NODE_WS}/install/setup.bash" ]]; then
     # shellcheck disable=SC1091
@@ -73,7 +54,6 @@ node_setup() {
   export ROS_LOCALHOST_ONLY=1
 }
 
-# Call from teardown().
 node_teardown() {
   local pid="${NODE_PID}"
   if [[ -n "${pid}" ]]; then
@@ -87,7 +67,6 @@ node_teardown() {
   wait 2>/dev/null || true
 }
 
-# Fail the test (with the build log) unless colcon built the package.
 require_build() {
   if [[ "$(cat "${NODE_WS}/build.status" 2>/dev/null)" != "0" ]]; then
     echo "colcon build of ${PKG} failed:"
@@ -97,7 +76,6 @@ require_build() {
   [[ -f "${NODE_WS}/install/setup.bash" ]] || { echo "no install/setup.bash"; return 1; }
 }
 
-# Installed repo param file (share/confidence_gate_ros/config/).
 repo_params() {
   local f
   f="$(ros2 pkg prefix --share "${PKG}" 2>/dev/null)/config/confidence_gate.param.yaml"
@@ -105,9 +83,6 @@ repo_params() {
   echo "${f}"
 }
 
-# start_node <ros args...>: `ros2 run confidence_gate_ros confidence_gate`
-# in namespace /t with the installed repo param file, then the given args,
-# in the background under a timeout (own process group).
 start_node() {
   require_build || return 1
   local params
@@ -118,8 +93,6 @@ start_node() {
   NODE_PID=$!
 }
 
-# run_node_to_exit <ros args...>: run the node in the foreground (30 s
-# timeout) the same way; sets status/output (bats `run`).
 run_node_to_exit() {
   require_build || return 1
   local params
@@ -130,7 +103,6 @@ run_node_to_exit() {
   echo "${output}"
 }
 
-# exited_by_itself: last `run` ended on its own, not by the timeout.
 exited_by_itself() {
   [ "${status}" -ne 124 ] && [ "${status}" -ne 137 ] ||
     { echo "node did not exit by itself (timeout: exit ${status})"; return 1; }
@@ -141,8 +113,6 @@ dump_node_log() {
   cat "${NODE_LOG}"
 }
 
-# deploy_params <yaml body under ros__parameters>: a deployment param file
-# in the test's tmp dir; prints its path.
 deploy_params() {
   local f="${BATS_TEST_TMPDIR}/deploy.param.yaml"
   {
@@ -153,15 +123,6 @@ deploy_params() {
   echo "${f}"
 }
 
-# gate_exchange <input json> [<timeout s>] [<in topic>] [<out topic>]:
-# publish one vision_interfaces/SegmentationResult built from the JSON
-# (re-sent every 0.5 s) until a message arrives on the output; prints the
-# received message as JSON, or NONE when nothing arrived in time.
-#
-# Input JSON: {"request_id", "frame_id", "stamp": [sec, nanosec],
-#   "prompt_name", "instances": [{"id", "conf", "w", "h", "rows": [[..]],
-#   "step" (default w), "pad" (padding byte, default 0), "encoding"
-#   (default mono8), "data" (raw bytes, overrides rows)}]}
 gate_exchange() {
   python3 - "$1" "${2:-20}" "${3:-${IN_TOPIC}}" "${4:-${OUT_TOPIC}}" <<'PY'
 import json, sys, time
@@ -233,15 +194,10 @@ rclpy.shutdown()
 PY
 }
 
-# json_get <json> <python expr on `m`>: evaluate against parsed JSON.
 json_get() {
   python3 -c 'import json, sys; m = json.loads(sys.argv[1]); print(eval(sys.argv[2]))' "$1" "$2"
 }
 
-# continuous_on [<input topic>]: the fake scheduler puts the node into
-# CONTINUOUS (request "cont") once it subscribes step_command and the input
-# topic; fails unless the node reports STARTED. The mode lasts after the
-# driver exits (until a STOP).
 continuous_on() {
   local got
   got="$(sched_drive "[{\"ready\": [\"${1:-${IN_TOPIC}}\"]}, {\"cmd\": {\"rid\": \"cont\", \"mode\": \"CONTINUOUS\"}}]" 1)" ||
@@ -251,9 +207,6 @@ continuous_on() {
   CONT_ON=1
 }
 
-# exchange <input json> [timeout] [<in topic>] [<out topic>]: CONTINUOUS
-# on (once per test), then gate_exchange; fails (with the node log) when
-# nothing arrives. Sets GOT.
 exchange() {
   kill -0 "${NODE_PID}" 2>/dev/null || { echo "node not running"; dump_node_log; return 1; }
   if [[ -z "${CONT_ON:-}" ]]; then
@@ -268,8 +221,6 @@ exchange() {
   fi
 }
 
-# Topics listed under "<section>:" of `ros2 node info`, minus the ones
-# every node has.
 node_topics() {
   local section="$1" info="$2"
   awk -v want="  ${section}:" '
@@ -278,8 +229,6 @@ node_topics() {
   ' <<<"${info}" | grep -vxE "/parameter_events|/rosout|${SCHED_NODE}/(step_command|step_status|wiring)" | sort
 }
 
-# wait_for_endpoints: poll `ros2 node info` until the node shows a
-# subscriber and a publisher of its own (~30 s). Sets SUBS / PUBS.
 wait_for_endpoints() {
   local info=""
   SUBS="" PUBS=""
@@ -301,7 +250,6 @@ wait_for_endpoints() {
   return 1
 }
 
-# expect_topics <input> <output>
 expect_topics() {
   wait_for_endpoints || return 1
   echo "subscribers: ${SUBS}"
@@ -310,12 +258,7 @@ expect_topics() {
   [ "${PUBS}" = "$2" ] || { echo "expected output topic $2"; return 1; }
 }
 
-# --- fake scheduler (04_scheduler.bats) ---------------------------------------------
 
-
-# sched_params [<extra yaml under ros__parameters>]: a deployment param file
-# that puts the node under the fake scheduler (all four scheduler.*
-# parameters, wiring layer on); prints its path.
 sched_params() {
   local f="${BATS_TEST_TMPDIR}/sched.param.yaml"
   {
@@ -332,22 +275,6 @@ sched_params() {
   echo "${f}"
 }
 
-# sched_drive <actions json> [<collect s>]: a fake pipeline_scheduler
-# (rclpy, node /sched/pipeline_scheduler) runs the actions in order, then
-# keeps listening <collect> s (default 4). Prints one JSON line:
-#   {"status": [{"rid", "step", "state", "detail"}...],
-#    "out": {"<topic>": [{"rid", "ids", "rles"}...]}}
-# Actions (list):
-#   {"ready": [<data topic>...]}   wait (<= 30 s) until the node subscribes
-#                                  step_command and every given data topic
-#   {"cmd": {"rid", "mode": "ONCE"|"CONTINUOUS"|"STOP", "step"
-#            (default SCHED_STEP), "timeout_ms" (default 5000)}}
-#   {"data": <gate_exchange instance spec, plus "request_id">,
-#    "topic" (default IN_TOPIC)}
-#   {"wiring": [[step, port, topic]...]}
-#   {"sleep": <s>}
-# Outputs are collected on OUT_TOPIC plus every topic in SCHED_OUT (space
-# separated).
 sched_drive() {
   python3 - "$1" "${2:-4}" "${IN_TOPIC}" "${OUT_TOPIC} ${SCHED_OUT:-}" \
     "${SCHED_NODE}" "${SCHED_STEP}" <<'PY'
@@ -465,13 +392,10 @@ rclpy.shutdown()
 PY
 }
 
-# sched <actions json> [<collect s>]: sched_drive with the node running;
-# sets SCHED (the JSON) and fails with the node log on a driver error.
 sched() {
   kill -0 "${NODE_PID}" 2>/dev/null || { echo "node not running"; dump_node_log; return 1; }
   SCHED="$(sched_drive "$@")" || { echo "driver: ${SCHED}"; dump_node_log; return 1; }
   echo "scheduler saw: ${SCHED}"
 }
 
-# sched_get <python expr on `m`>: evaluate against the last SCHED.
 sched_get() { json_get "${SCHED}" "$1"; }

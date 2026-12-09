@@ -1,25 +1,4 @@
 #!/usr/bin/env bats
-# #21 scheduler integration (pipeline_scheduler v0.1.1, doc/contract.md
-# chapter 5): the node uses the integration package pipeline_scheduler_step.
-# A fake scheduler (sched_drive in node_helper.bash, rclpy, node
-# /vision/pipeline_scheduler) sends StepCommand / Wiring and reads
-# StepStatus; the node gets the four scheduler.* parameters from a
-# deployment param file written by sched_params (same values as the repo
-# defaults: step confidence_gate, wiring on, input_buffer 8).
-#
-# - ONCE: input `segmentation` is paired by header.request_id (command first
-#   or data first); the node publishes one gated result for that request and
-#   reports DONE (STARTED comes from the package). An instance whose mask is
-#   not valid mono8 is skipped, the rest published, and DONE's detail names
-#   the skipped instance_id and the reason (StepRequest::done_with, v0.1.1).
-# - CONTINUOUS: every input is processed after start (invalid instances
-#   skipped, no FAILED); nothing after STOP.
-# - Under the scheduler the node publishes only for a ONCE or a running
-#   CONTINUOUS (no output for an input without a command).
-# - Wiring (scheduler.wiring.enabled true) moves the ports; entries of other
-#   steps are ignored; with enabled false announcements are ignored.
-# - No standalone mode (coordinator 12-09): the node always follows the
-#   scheduler; 01-03 drive it with CONTINUOUS.
 
 setup_file() {
   load node_helper
@@ -40,7 +19,6 @@ KNOWN='{"id": 1, "conf": 0.6, "w": 3, "h": 2, "rows": [[0, 255, 255], [0, 255, 0
 FULL='{"id": 3, "conf": 0.9, "w": 3, "h": 2, "rows": [[255, 255, 255], [255, 255, 255]]}'
 BAD='{"id": 9, "conf": 0.9, "w": 1, "h": 1, "encoding": "rgb8", "data": [0, 0, 0], "step": 3}'
 
-# data <request_id> [<instance json>...]: a data action for sched_drive.
 data() {
   local rid="$1" insts
   shift
@@ -48,23 +26,18 @@ data() {
   echo "{\"data\": {\"request_id\": \"${rid}\", \"instances\": [${insts}]}}"
 }
 
-# cmd <request_id> <mode> [<timeout_ms>] [<step>]
 cmd() {
   echo "{\"cmd\": {\"rid\": \"$1\", \"mode\": \"$2\", \"timeout_ms\": ${3:-5000}, \"step\": \"${4:-${SCHED_STEP}}\"}}"
 }
 
 ready='{"ready": []}'
 
-# states <rid>: StepStatus states reported for one request, in order.
 states() { sched_get "[s['state'] for s in m['status'] if s['rid'] == '$1']"; }
-# outs [<topic>]: request_ids published on a topic (default OUT_TOPIC).
 outs() { sched_get "[o['rid'] for o in m['out']['${1:-${OUT_TOPIC}}']]"; }
 
 start_sched_node() {
   start_node --params-file "$(sched_params "${1:-}")"
 }
-
-# --- ONCE -------------------------------------------------------------------------
 
 @test "ONCE, command first: STARTED, one gated result for the request, DONE" {
   start_sched_node
@@ -115,7 +88,6 @@ start_sched_node() {
 
 SHORT='{"id": 8, "conf": 0.95, "w": 3, "h": 2, "step": 3, "data": [0, 255, 0, 255]}'
 
-# done_detail <rid>: detail of the request's last status.
 done_detail() { sched_get "[s['detail'] for s in m['status'] if s['rid'] == '$1'][-1]"; }
 
 @test "ONCE, one mask not mono8: DONE, the rest published, detail names instance 9 and rgb8" {
@@ -174,8 +146,6 @@ done_detail() { sched_get "[s['detail'] for s in m['status'] if s['rid'] == '$1'
   [ "$(outs)" = "[]" ]
 }
 
-# --- CONTINUOUS ----------------------------------------------------------------------
-
 @test "CONTINUOUS: every input after start is processed; STOP -> DONE, nothing after" {
   start_sched_node
   sched "[${ready}, $(cmd run CONTINUOUS), {\"sleep\": 1}, $(data c1 "${KNOWN}"), $(data c2 "${FULL}"), $(data c3), {\"sleep\": 1}, $(cmd run STOP), {\"sleep\": 1}, $(data c4 "${KNOWN}"), $(data c5 "${FULL}")]"
@@ -191,8 +161,6 @@ done_detail() { sched_get "[s['detail'] for s in m['status'] if s['rid'] == '$1'
   [ "$(outs)" = "['c1', 'c2']" ]
   [ "$(sched_get "[o['ids'] for o in m['out']['${OUT_TOPIC}']]")" = "[[1], [3]]" ]
 }
-
-# --- wiring ----------------------------------------------------------------------------
 
 @test "wiring: announcement moves both ports; entries of other steps ignored" {
   SCHED_OUT="/w/out"
@@ -218,8 +186,6 @@ done_detail() { sched_get "[s['detail'] for s in m['status'] if s['rid'] == '$1'
   grep -qx "${OUT_TOPIC}" <<<"${PUBS}"
   ! grep -qx /w/in <<<"${SUBS}"
 }
-
-# --- scheduler parameters -------------------------------------------------
 
 @test "scheduler.input_buffer 0 -> exits non-zero, names it" {
   run_node_to_exit --params-file "$(sched_params)" -p scheduler.input_buffer:=0

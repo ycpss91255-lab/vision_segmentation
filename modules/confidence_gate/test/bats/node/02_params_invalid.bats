@@ -1,8 +1,4 @@
 #!/usr/bin/env bats
-# #21 invalid processing parameters: the node does not start; it exits
-# non-zero by itself (no timeout) and names the parameter. The schema
-# rejects the same values in the param file (test/bats/repo/param_schema.bats);
-# these cover values that reach the node anyway (-p, a deployment file).
 
 setup_file() {
   load node_helper
@@ -18,7 +14,6 @@ teardown() {
   node_teardown
 }
 
-# refuses <param> <ros args...>
 refuses() {
   local param="$1"
   shift
