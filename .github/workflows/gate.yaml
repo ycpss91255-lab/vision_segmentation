@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    tags:
+      - 'v*'
   pull_request:
   merge_group:
   workflow_dispatch:
@@ -12,6 +14,9 @@ permissions:
   contents: read
 
 jobs:
+  # Single required check `gate` (job id and name). Keep it stable: the
+  # merge queue / branch protection require it by name. Every step runs
+  # inside Docker through `just` (the runner provides docker).
   gate:
     name: gate
     runs-on: ubuntu-latest
@@ -22,3 +27,4 @@ jobs:
       - run: just test
       - run: just lint
       - run: just test-ci
+      - run: just test-repo
