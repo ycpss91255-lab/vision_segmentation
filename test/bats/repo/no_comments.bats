@@ -24,10 +24,11 @@ SUFFIX_KINDS = {
     ".yml": "yaml",
     ".toml": "toml",
     ".xml": "xml",
+    ".awk": "awk",
 }
 OUT_OF_SCOPE = (".base/", "test/fixtures/no_comments/", "test/fixtures/param_lint/")
 SPDX_LINE = re.compile(r"(#|//|/\*|<!--)\s*SPDX-[A-Za-z-]+:")
-TOOL_DIRECTIVE = re.compile(r"#\s*(shellcheck|hadolint)\s+[a-z-]+=")
+TOOL_DIRECTIVE = re.compile(r"#\s*(shellcheck|hadolint)(\s+[a-z-]+=[^\s#]+)+\s*")
 DOCKER_PARSER_DIRECTIVE = re.compile(r"#\s*(syntax|escape|check)\s*=")
 HEREDOC_START = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 RUST_RAW_STRING = re.compile(r"(?<![A-Za-z0-9_])[bc]?r(#*)\"")
@@ -36,6 +37,7 @@ YAML_RUN_KEY = re.compile(r"^\s*(-\s+)?run:\s")
 XML_COMMENT_OR_CDATA = re.compile(r"<!\[CDATA\[.*?\]\]>|<!--.*?-->", re.S)
 SHELL_WORD_BREAKS = set(" \t\n;&|()<>")
 YAML_QUOTE_OPENERS = set(" \t[{,:-")
+AWK_REGEX_FOLLOWS = set("(,~!{};&|?:=<>+-*%^")
 
 
 def kind_of(path):
@@ -50,7 +52,7 @@ def kind_of(path):
 
 
 def is_kept(comment):
-    return bool(SPDX_LINE.match(comment) or TOOL_DIRECTIVE.match(comment))
+    return bool(SPDX_LINE.match(comment) or TOOL_DIRECTIVE.fullmatch(comment))
 
 
 def line_end(text, i):
@@ -356,7 +358,56 @@ def ignore_file_comment_lines(text):
     }
 
 
+def awk_regex_end(text, i):
+    in_bracket = False
+    while i < len(text) and text[i] != "\n":
+        c = text[i]
+        if c == "\\":
+            i += 2
+            continue
+        if in_bracket:
+            in_bracket = c != "]"
+        elif c == "[":
+            in_bracket = True
+        elif c == "/":
+            return i + 1
+        i += 1
+    return i
+
+
+def awk_comment_lines(text):
+    found = set()
+    i, line = 0, 1
+    previous = ""
+    while i < len(text):
+        c = text[i]
+        if c == "\n":
+            line += 1
+            i += 1
+            previous = ""
+        elif c in " \t":
+            i += 1
+        elif c == "#":
+            end = line_end(text, i)
+            comment = text[i:end]
+            shebang = i == 0 and comment.startswith("#!")
+            if not shebang and not is_kept(comment):
+                found.add(line)
+            i = end
+        elif c == '"':
+            i, line = skip_escaped(text, i + 1, line, '"')
+            previous = c
+        elif c == "/" and (not previous or previous in AWK_REGEX_FOLLOWS):
+            i = awk_regex_end(text, i + 1)
+            previous = c
+        else:
+            previous = c
+            i += 1
+    return found
+
+
 SCANNERS = {
+    "awk": awk_comment_lines,
     "rust": rust_comment_lines,
     "shell": shell_comment_lines,
     "python": python_comment_lines,
@@ -450,14 +501,14 @@ nc_check_fixture() {
     fi
     n=$((n + 1))
   done
-  [ "${n}" -eq 16 ] || vs_fail "expected 16 clean fixtures, found ${n}"
+  [ "${n}" -eq 17 ] || vs_fail "expected 17 clean fixtures, found ${n}"
 }
 
 @test "violation fixtures report exactly their comment lines" {
   local spec name want got n=0
   for spec in lib.rs:1,2,4,5,6,8,10,11 script.sh:2,3,4,8,9 test.bats:2,4 tool.py:2,3 \
     workflow.yaml:1,2,8,10,11 Cargo.toml:1,3 launch.xml:2,4,5 justfile:1,3,4 \
-    Dockerfile:3,4,6,7 .gitignore:1 .dockerignore:2; do
+    Dockerfile:3,4,6,7 .gitignore:1 .dockerignore:2 directive.sh:2,4 scan.awk:2,3,4,5,6; do
     name="${spec%%:*}" want="${spec#*:}"
     nc_check_fixture "${FIX}/violation/${name}.fixture"
     [ "${status}" -eq 1 ] || vs_fail "${name}: exit ${status}"$'\n'"${output}"

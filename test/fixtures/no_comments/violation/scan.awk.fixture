@@ -1,0 +1,6 @@
+#!/usr/bin/awk -f
+# count lines
+{ n++ } # every record
+$0 ~ /x/ { x++ } # after a regex
+{ r = n / 2 } # after a division
+END { print "#", n, x, r } # after a string

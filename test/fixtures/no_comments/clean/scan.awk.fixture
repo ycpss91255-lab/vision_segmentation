@@ -1,0 +1,8 @@
+#!/usr/bin/awk -f
+BEGIN { mark = "#"; quoted = "a \"#\" b" }
+/^#+ / { heading++ }
+$0 ~ /[#\/]/ { slash++ }
+match($0, /a\/#b/) { both++ }
+{ ratio = NR / 2; if ($1 == "#") hashes++ }
+!/#/ { plain++ }
+END { print mark, quoted, heading, slash, both, ratio, hashes, plain }

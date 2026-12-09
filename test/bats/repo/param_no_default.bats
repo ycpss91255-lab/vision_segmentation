@@ -61,3 +61,12 @@ lint() {
   echo "${output}"
   grep -qF 'script/lint/param_no_default.sh' <<<"${output}"
 }
+
+@test "param_no_default.sh runs script/lint/param_no_default.awk with awk -f, no inline awk program" {
+  local awk_file="${VS_SRC}/script/lint/param_no_default.awk"
+  [ -f "${awk_file}" ] || vs_fail "missing script/lint/param_no_default.awk"
+  grep -qE 'awk +-f +.*param_no_default\.awk' "${LINT}" || vs_fail "param_no_default.sh does not run awk -f param_no_default.awk"
+  if grep -nE "awk +(\"\\\$|'|\\\$)" "${LINT}"; then
+    vs_fail "param_no_default.sh passes an inline awk program"
+  fi
+}
