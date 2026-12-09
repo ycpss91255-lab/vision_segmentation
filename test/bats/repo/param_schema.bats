@@ -1,18 +1,4 @@
 #!/usr/bin/env bats
-# #21 parameters of the confidence gate (provisional spec from the #21
-# decision), grouped the template way under processing.:
-# processing.confidence_threshold 0.0 (0..1), processing.selection all
-# (all | best | top_n), processing.top_n 1 (integer >= 1). Per node-spec (no
-# exceptions) the param file also holds topics.input.segmentation,
-# topics.output.gated and their qos (template defaults: reliable, volatile,
-# keep_last, 10). Defaults live in the param file, written the template way
-# (/** -> ros__parameters); the schema is Autoware style
-# (draft-07, "/**" -> ros__parameters -> $ref #/definitions/confidence_gate)
-# and is checked with the template lint script/lint/param_schema.sh
-# (copied from ros_node-rs; exit 0 valid, 1 violation naming the field).
-#
-# Broken fixtures are made per test from the real param file with yq, one
-# change each, so every other parameter stays valid.
 
 setup() {
   load test_helper
@@ -22,8 +8,6 @@ setup() {
   RP='."/**".ros__parameters'
 }
 
-# Print a value of the param file (dotted path under ros__parameters) as
-# "<python type>:<value>".
 param() {
   run python3 -I - "${PARAM}" "$1" <<'PY'
 import sys, yaml
@@ -37,8 +21,6 @@ PY
   echo "${output}"
 }
 
-# lint <yq expression applied to the real param file>: runs the lint on the
-# result against the real schema.
 lint() {
   local fx="${BATS_TEST_TMPDIR}/fixture.param.yaml"
   yq "$1" "${PARAM}" >"${fx}" || vs_fail "yq failed on: $1"
@@ -48,19 +30,14 @@ lint() {
   echo "${output}"
 }
 
-# rejected <field>: last lint exited 1 and named the field.
 rejected() {
   [ "${status}" -eq 1 ] || vs_fail "expected exit 1, got ${status}"
   grep -q -- "$1" <<<"${output}" || vs_fail "output does not name $1"
 }
 
-# --- tool ---------------------------------------------------------------------
-
 @test "template lint script/lint/param_schema.sh exists and is executable" {
   [ -x "${PS}" ] || vs_fail "missing or not executable: script/lint/param_schema.sh"
 }
-
-# --- param file defaults ---------------------------------------------------
 
 @test "param file: processing.confidence_threshold defaults to 0.0 (a float)" {
   param processing.confidence_threshold
@@ -97,11 +74,6 @@ rejected() {
   [ "${output}" = "dict:{'reliability': 'reliable', 'durability': 'volatile', 'history': 'keep_last', 'depth': 10}" ]
 }
 
-# --- scheduler.* (pipeline_scheduler v0.1.1 contract.md chapter 5) ------------
-# All four must be in the param file (no default in code). Repo defaults
-# (coordinator 12-09): the system scheduler /vision/pipeline_scheduler, step
-# confidence_gate, wiring layer on, 8 buffered request_ids.
-
 @test "param file: scheduler.node defaults to /vision/pipeline_scheduler" {
   param scheduler.node
   [ "${output}" = "str:/vision/pipeline_scheduler" ]
@@ -122,8 +94,6 @@ rejected() {
   [ "${output}" = "int:8" ]
 }
 
-# --- schema shape --------------------------------------------------------------
-
 @test "schema is draft-07, Autoware style, ref #/definitions/confidence_gate" {
   run python3 -I - "${SCHEMA}" <<'PY'
 import json, sys
@@ -137,8 +107,6 @@ PY
   [ "${status}" -eq 0 ]
 }
 
-# --- the real param file passes ------------------------------------------------
-
 @test "param file passes the schema (single-file mode)" {
   run "${PS}" "${PARAM}" "${SCHEMA}"
   echo "exit=${status}"; echo "${output}"
@@ -150,8 +118,6 @@ PY
   echo "exit=${status}"; echo "${output}"
   [ "${status}" -eq 0 ]
 }
-
-# --- valid edges stay valid ------------------------------------------------------
 
 @test "valid: processing.confidence_threshold 1.0" {
   lint "${RP}.processing.confidence_threshold = 1.0"
@@ -172,8 +138,6 @@ PY
   lint "${RP}.processing.selection = \"top_n\" | ${RP}.processing.top_n = 3"
   [ "${status}" -eq 0 ]
 }
-
-# --- broken fixtures are rejected -------------------------------------------------
 
 @test "reject: processing.confidence_threshold below 0 (-0.1)" {
   lint "${RP}.processing.confidence_threshold = -0.1"
@@ -245,8 +209,6 @@ PY
   rejected no_such_group
 }
 
-# --- topics / qos are covered by the schema ------------------------------------------
-
 @test "valid: qos.output.gated best_effort / transient_local / keep_all" {
   lint "${RP}.qos.output.gated.reliability = \"best_effort\" | ${RP}.qos.output.gated.durability = \"transient_local\" | ${RP}.qos.output.gated.history = \"keep_all\""
   [ "${status}" -eq 0 ]
@@ -301,8 +263,6 @@ PY
   lint "del(${RP}.qos.output.gated.depth)"
   rejected depth
 }
-
-# --- scheduler.* in the schema -------------------------------------------------------
 
 @test "valid: scheduler.node in a namespace, wiring on, input_buffer 32" {
   lint "${RP}.scheduler.node = \"/vision/pipeline_scheduler\" | ${RP}.scheduler.wiring.enabled = true | ${RP}.scheduler.input_buffer = 32"

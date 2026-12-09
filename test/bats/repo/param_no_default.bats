@@ -1,12 +1,4 @@
 #!/usr/bin/env bats
-# #21 the template's param_no_default lint (ros_node-rs script/lint/
-# param_no_default.sh, copied as is; fixtures test/fixtures/param_lint from
-# the template): no parameter default written in code -- defaults live only
-# in config/<node>.param.yaml. Root `just lint` runs it on every module.
-#
-#   sh script/lint/param_no_default.sh <dir>...
-#     violation: "<file>:<line>: <reason>" per violation, exit 1
-#     clean: exit 0; nonexistent path / no argument: exit 2
 
 setup() {
   load test_helper

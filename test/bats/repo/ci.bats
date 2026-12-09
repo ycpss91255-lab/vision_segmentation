@@ -1,12 +1,4 @@
 #!/usr/bin/env bats
-# #21 root CI (coordinator decision, pool plan A): .github/workflows/main.yaml
-# builds every module and ends in one aggregate job `gate`, the required
-# check. Ported here too: the assertions of the old temporary
-# tests/ci_gate_test.sh and the workflow part of tests/repo_layout_test.sh.
-#
-# Check name of a job = its `name:` if set, else its job id. A job that calls
-# a reusable workflow reports as "<name> / <inner job>" and a matrix job as
-# "<name> (<values>)", so neither yields a check named exactly `gate`.
 
 setup() {
   load test_helper
@@ -14,8 +6,6 @@ setup() {
 
 GATE='.jobs.gate'
 
-# Commands of the gate job's steps (the `run:` values only, so a step name
-# mentioning `just lint` does not count).
 gate_runs() {
   yq "${GATE}.steps[] | .run // \"\"" "${MAIN_WF}"
 }
@@ -23,8 +13,6 @@ gate_runs() {
 has_event() {
   vs_workflow_events "${MAIN_WF}" | grep -qx "$1" || vs_fail "main.yaml: no '$1' trigger"
 }
-
-# --- main.yaml and its triggers --------------------------------------------------
 
 @test "main.yaml exists and parses as a workflow" {
   [ -f "${MAIN_WF}" ] || vs_fail "missing .github/workflows/main.yaml"
@@ -47,8 +35,6 @@ has_event() {
 @test "main.yaml triggers on merge_group" { has_event merge_group; }
 @test "main.yaml triggers on workflow_dispatch" { has_event workflow_dispatch; }
 
-# --- gate ---------------------------------------------------------------------------
-
 @test "exactly one job in all workflows reports a check named 'gate': main.yaml job id gate" {
   local f hits=""
   while IFS= read -r f; do
@@ -65,7 +51,6 @@ has_event() {
 }
 
 @test "gate is a plain job (no reusable call, no matrix)" {
-  # Parenthesised as a whole: yq binds `and` looser than `|`.
   yq -e "${GATE} | ((has(\"uses\") | not) and (has(\"strategy\") | not) and has(\"runs-on\"))" "${MAIN_WF}"
 }
 
@@ -123,8 +108,6 @@ has_event() {
   run yq "${GATE} | has(\"container\")" "${MAIN_WF}"
   [ "${output}" = "false" ]
 }
-
-# --- every workflow ------------------------------------------------------------------
 
 @test "every workflow listens to merge_group (a required check blocks the queue otherwise)" {
   local f missing=""

@@ -1,12 +1,4 @@
 #!/usr/bin/env bats
-# Ported from tests/repo_layout_test.sh (#19): the sam_manager Python code is
-# gone and the docs describe the confidence gate. The workflow assertions of
-# that script (gate job, triggers, no colcon/rosdep) belong to the CI round
-# and are not ported here.
-#
-# Changed for the #21 pool layout: the module ships a ROS package
-# (modules/<name>/ros/package.xml) and the template param lint
-# (script/lint/param_schema.py) is Python; both are allowed, nothing else.
 
 setup() {
   load test_helper
@@ -53,7 +45,6 @@ setup() {
   [ -z "${hits}" ] || vs_fail "${hits}"
 }
 
-# READMEs: no sam_manager, describe the confidence gate, link the moved core.
 readme_ok() {
   local f="${VS_SRC}/$1"
   [ -f "${f}" ] || vs_fail "missing $1"

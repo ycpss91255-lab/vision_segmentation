@@ -1,14 +1,8 @@
 #!/usr/bin/env bats
-# #21 pool repo layout (coordinator decision, plan A): one .base at the root,
-# every module under modules/<name>/ is a complete node with its own Cargo
-# workspace. Crate and ROS package names are unique system-wide, so the
-# template's generic crate names must not appear.
 
 setup() {
   load test_helper
 }
-
-# --- root ---------------------------------------------------------------------
 
 @test "root has .base subtree with a version" {
   [ -s "${VS_SRC}/.base/.version" ] || vs_fail "missing .base/.version"
@@ -37,8 +31,6 @@ setup() {
   [ ! -e "${VS_SRC}/Cargo.toml" ] || vs_fail "Cargo.toml still at the repo root"
   [ ! -e "${VS_SRC}/Cargo.lock" ] || vs_fail "Cargo.lock still at the repo root"
 }
-
-# --- modules/confidence_gate ------------------------------------------------
 
 @test "modules/confidence_gate/ exists" {
   [ -d "${MOD}" ] || vs_fail "missing modules/confidence_gate/"
@@ -86,8 +78,6 @@ setup() {
   [ "${output}" = "['core', 'ros']" ]
 }
 
-# --- crate names ----------------------------------------------------------------
-
 @test "core crate is named confidence_gate_core" {
   run vs_toml "${MOD}/core/Cargo.toml" 'd["package"]["name"]'
   echo "${output}"
@@ -103,20 +93,16 @@ setup() {
 }
 
 @test "no template crate names node_{core,ros} in the repo (outside .base)" {
-  # Built from parts so this spec file does not match itself.
-  local n=node hits names
+  local template_prefix=node hits names
   hits=$(vs_prune_find -type f -print0 |
-    xargs -0 grep -nE "${n}_core|${n}_ros" 2>/dev/null | head -20)
-  names=$(vs_prune_find \( -name "*${n}_core*" -o -name "*${n}_ros*" \) -print | head -20)
+    xargs -0 grep -nE "${template_prefix}_core|${template_prefix}_ros" 2>/dev/null | head -20)
+  names=$(vs_prune_find \( -name "*${template_prefix}_core*" -o -name "*${template_prefix}_ros*" \) -print | head -20)
   [ -z "${hits}${names}" ] || vs_fail "found:" $'\n'"${hits}"$'\n'"${names}"
 }
-
-# --- module Dockerfile ----------------------------------------------------------
 
 @test "module Dockerfile FROM is the shared image ros_node-rs:main-rust-base" {
   local df="${MOD}/Dockerfile"
   [ -f "${df}" ] || vs_fail "missing modules/confidence_gate/Dockerfile"
-  # First FROM; a ${VAR} / $VAR base resolves through its ARG default.
   local base var
   base=$(awk 'toupper($1)=="FROM"{for(i=2;i<=NF;i++) if($i !~ /^--/){print $i; exit}}' "${df}")
   if [[ "${base}" =~ ^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$ ]]; then

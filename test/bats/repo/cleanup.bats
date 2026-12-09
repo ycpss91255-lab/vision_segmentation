@@ -1,7 +1,4 @@
 #!/usr/bin/env bats
-# #21 the temporary CI of #19 is gone once the root CI (main.yaml + gate)
-# takes over: its workflow, its shell tests (ported to test/bats/repo) and
-# its dev image, plus the root justfile recipes that drove them.
 
 setup() {
   load test_helper
