@@ -1,6 +1,3 @@
-//! bbox known answers. BBox = (x_offset, y_offset, width, height), tight around
-//! all non-zero pixels; empty / zero-sized masks give (0, 0, 0, 0).
-
 use confidence_gate_core::{bbox, BBox, Mask};
 
 fn b(x_offset: u32, y_offset: u32, width: u32, height: u32) -> BBox {
@@ -14,7 +11,6 @@ fn b(x_offset: u32, y_offset: u32, width: u32, height: u32) -> BBox {
 
 #[test]
 fn single_pixel() {
-    // 4 wide x 3 high, only (x=2, y=1) set.
     #[rustfmt::skip]
     let m = Mask::new(4, 3, vec![
         0, 0, 0, 0,
@@ -26,7 +22,6 @@ fn single_pixel() {
 
 #[test]
 fn rectangle() {
-    // x in 1..=3, y in 0..=1 -> (1, 0, 3, 2).
     #[rustfmt::skip]
     let m = Mask::new(5, 3, vec![
         0, 1, 1, 1, 0,
@@ -38,7 +33,6 @@ fn rectangle() {
 
 #[test]
 fn two_disjoint_blobs_span_both() {
-    // Pixels (0,0) and (3,2) -> x 0..=3, y 0..=2 -> (0, 0, 4, 3).
     #[rustfmt::skip]
     let m = Mask::new(5, 4, vec![
         1, 0, 0, 0, 0,
@@ -51,7 +45,6 @@ fn two_disjoint_blobs_span_both() {
 
 #[test]
 fn any_non_zero_value_is_foreground() {
-    // 255 (seggpt-rs may emit 0/255) and 7 both count as foreground.
     #[rustfmt::skip]
     let m = Mask::new(3, 3, vec![
         0,   0, 0,

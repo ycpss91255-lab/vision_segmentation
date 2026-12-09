@@ -1,9 +1,5 @@
-//! Tight bounding box of a mask's foreground.
-
 use crate::mask::Mask;
 
-/// Bounding box in pixels (mirrors `sensor_msgs/RegionOfInterest` fields).
-/// An empty mask has bbox (0, 0, 0, 0), which is also `BBox::default()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BBox {
     pub x_offset: u32,
@@ -12,9 +8,7 @@ pub struct BBox {
     pub height: u32,
 }
 
-/// Tight bounding box of the foreground; (0, 0, 0, 0) when there is none.
 pub fn bbox(mask: &Mask) -> BBox {
-    // Inclusive extent (x0, y0, x1, y1) of the foreground pixels.
     let extent = mask
         .foreground_pixels()
         .fold(None, |acc, (x, y)| match acc {

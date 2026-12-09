@@ -1,18 +1,11 @@
-//! Validated gate parameters.
-
-/// Which of the instances that passed the threshold are output (D38).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Selection {
-    /// Every instance at or above the threshold, in input order.
     All,
-    /// The single most confident one (ties: smallest `instance_id`).
     Best,
-    /// The N most confident, by confidence descending then `instance_id` ascending.
     TopN(u32),
 }
 
 impl Selection {
-    /// Maximum number of instances output; `None` = no limit (input order kept).
     pub(crate) fn limit(self) -> Option<usize> {
         match self {
             Selection::All => None,
@@ -22,12 +15,9 @@ impl Selection {
     }
 }
 
-/// Error validating a [`GateConfig`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfigError {
-    /// Threshold is NaN or outside `[0, 1]`.
     ThresholdOutOfRange,
-    /// `Selection::TopN(0)`.
     ZeroTopN,
 }
 
@@ -44,7 +34,6 @@ impl std::fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
-/// Validated gate parameters. Intentionally no `Default` (D50).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GateConfig {
     threshold: f32,
@@ -52,9 +41,7 @@ pub struct GateConfig {
 }
 
 impl GateConfig {
-    /// Validates: threshold in `[0, 1]` (not NaN), `TopN(n)` needs `n >= 1`.
     pub fn new(threshold: f32, selection: Selection) -> Result<Self, ConfigError> {
-        // `contains` is false for NaN, so NaN is rejected here too.
         if !(0.0..=1.0).contains(&threshold) {
             return Err(ConfigError::ThresholdOutOfRange);
         }
@@ -67,12 +54,10 @@ impl GateConfig {
         })
     }
 
-    /// Instances with `confidence < threshold` are dropped.
     pub fn threshold(&self) -> f32 {
         self.threshold
     }
 
-    /// How many of the passing instances are output.
     pub fn selection(&self) -> Selection {
         self.selection
     }

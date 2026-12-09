@@ -1,6 +1,3 @@
-//! GateConfig validation: threshold in [0, 1] (not NaN), TopN(0) rejected.
-//! No defaults are tested here on purpose: defaults live only in param.yaml (D50).
-
 use confidence_gate_core::{ConfigError, GateConfig, Selection};
 
 #[test]

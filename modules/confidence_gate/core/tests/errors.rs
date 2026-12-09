@@ -1,7 +1,3 @@
-//! MaskError and ConfigError implement Display + std::error::Error, so callers
-//! (e.g. the ROS outer crate) can use `?` into `Box<dyn Error>` and log them.
-//! Message wording is free; tests only require the key information.
-
 use std::error::Error;
 
 use confidence_gate_core::{ConfigError, GateConfig, Mask, MaskError, Selection};
@@ -20,7 +16,6 @@ fn error_types_implement_std_error() {
 
 #[test]
 fn mask_error_message_contains_expected_and_actual() {
-    // Distinctive numbers so they cannot appear by accident.
     let e = MaskError::DataLengthMismatch {
         expected: 12,
         actual: 7,

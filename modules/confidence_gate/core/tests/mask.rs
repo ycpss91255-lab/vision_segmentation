@@ -1,5 +1,3 @@
-//! Mask construction: data length must equal width * height; errors, never panics.
-
 use confidence_gate_core::{Mask, MaskError};
 
 #[test]
@@ -34,7 +32,6 @@ fn new_rejects_too_long_data() {
 
 #[test]
 fn new_rejects_huge_dimensions_without_panicking() {
-    // width * height overflows u32; must be compared without overflow/panic.
     let expected = (u32::MAX as usize) * (u32::MAX as usize);
     assert_eq!(
         Mask::new(u32::MAX, u32::MAX, vec![]),
