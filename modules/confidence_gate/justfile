@@ -6,8 +6,17 @@ test_image := "vision_segmentation-confidence_gate:test"
 repo := justfile_directory() / ".." / ".."
 test_tools_image := "ghcr.io/ycpss91255-lab/test-tools:" + trim(read(repo / ".base/.version"))
 cargo_run := "docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v \"" + repo + "\":/ws -w /ws/modules/confidence_gate -e CARGO_HOME=/ws/.cargo-home " + image + " bash -c"
-# ROS plus the vision_interfaces bindings built into the image.
-ros_env := "source /opt/ros/humble/setup.bash && source \"$VISION_INTERFACES_SETUP\""
+# ROS plus the interface bindings built into the image (vision_interfaces,
+# pipeline_scheduler_msgs).
+ros_env := "source /opt/ros/humble/setup.bash && source \"$VISION_INTERFACES_SETUP\" && source \"$PIPELINE_SCHEDULER_SETUP\""
+# rosidl_runtime_rs / rclrs / ros-env take their link search paths from
+# AMENT_PREFIX_PATH, but their build scripts only rerun when ROS_DISTRO
+# changes: when the image adds an interface install (a new prefix), a
+# cached target/ links without it ("cannot find -l<pkg>__rosidl_..."). So
+# rebuild those three crates whenever the prefix path differs from the one
+# target/ was built with.
+prefix_guard := "stamp=target/.ament_prefix_path; if [ \"$(cat $stamp 2>/dev/null)\" != \"$AMENT_PREFIX_PATH\" ]; then cargo clean -q -p rosidl_runtime_rs -p rclrs -p ros-env 2>/dev/null || true; mkdir -p target; printf %s \"$AMENT_PREFIX_PATH\" > $stamp; fi"
+
 
 # Build the module image (devel stage)
 image:
@@ -25,7 +34,7 @@ test *args: image test-image
     #!/usr/bin/env bash
     set -uo pipefail
     rc=0
-    {{cargo_run}} '{{ros_env}} && cargo test --workspace --locked' || rc=$?
+    {{cargo_run}} '{{ros_env}} && {{prefix_guard}} && cargo test --workspace --locked' || rc=$?
     docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
         -v "{{repo}}:/ws:ro" -v "{{repo}}/.cargo-home:/cargo-home" -e CARGO_HOME=/cargo-home \
         -e CG_SRC=/ws/modules/confidence_gate \
@@ -34,4 +43,4 @@ test *args: image test-image
 
 # cargo fmt --check + cargo clippy (warnings are errors) in the container
 lint: image
-    {{cargo_run}} '{{ros_env}} && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings'
+    {{cargo_run}} '{{ros_env}} && {{prefix_guard}} && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings'

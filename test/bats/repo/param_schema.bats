@@ -97,6 +97,31 @@ rejected() {
   [ "${output}" = "dict:{'reliability': 'reliable', 'durability': 'volatile', 'history': 'keep_last', 'depth': 10}" ]
 }
 
+# --- scheduler.* (pipeline_scheduler v0.1.1 contract.md chapter 5) ------------
+# All four must be in the param file (no default in code). Repo defaults
+# (coordinator 12-09): the system scheduler /vision/pipeline_scheduler, step
+# confidence_gate, wiring layer on, 8 buffered request_ids.
+
+@test "param file: scheduler.node defaults to /vision/pipeline_scheduler" {
+  param scheduler.node
+  [ "${output}" = "str:/vision/pipeline_scheduler" ]
+}
+
+@test "param file: scheduler.step defaults to confidence_gate" {
+  param scheduler.step
+  [ "${output}" = "str:confidence_gate" ]
+}
+
+@test "param file: scheduler.wiring.enabled defaults to true" {
+  param scheduler.wiring.enabled
+  [ "${output}" = "bool:True" ]
+}
+
+@test "param file: scheduler.input_buffer defaults to 8" {
+  param scheduler.input_buffer
+  [ "${output}" = "int:8" ]
+}
+
 # --- schema shape --------------------------------------------------------------
 
 @test "schema is draft-07, Autoware style, ref #/definitions/confidence_gate" {
@@ -275,4 +300,81 @@ PY
 @test "reject: missing qos depth" {
   lint "del(${RP}.qos.output.gated.depth)"
   rejected depth
+}
+
+# --- scheduler.* in the schema -------------------------------------------------------
+
+@test "valid: scheduler.node in a namespace, wiring on, input_buffer 32" {
+  lint "${RP}.scheduler.node = \"/vision/pipeline_scheduler\" | ${RP}.scheduler.wiring.enabled = true | ${RP}.scheduler.input_buffer = 32"
+  [ "${status}" -eq 0 ]
+}
+
+@test "valid: scheduler.step seg_a" {
+  lint "${RP}.scheduler.step = \"seg_a\""
+  [ "${status}" -eq 0 ]
+}
+
+@test "reject: scheduler.node relative" {
+  lint "${RP}.scheduler.node = \"pipeline_scheduler\""
+  rejected scheduler.node
+}
+
+@test "reject: scheduler.node with a trailing slash" {
+  lint "${RP}.scheduler.node = \"/vision/pipeline_scheduler/\""
+  rejected scheduler.node
+}
+
+@test "reject: scheduler.node empty segment (//)" {
+  lint "${RP}.scheduler.node = \"/vision//pipeline_scheduler\""
+  rejected scheduler.node
+}
+
+@test "reject: scheduler.node /" {
+  lint "${RP}.scheduler.node = \"/\""
+  rejected scheduler.node
+}
+
+@test "reject: scheduler.wiring.enabled as a string" {
+  lint "${RP}.scheduler.wiring.enabled = \"yes\""
+  rejected scheduler.wiring.enabled
+}
+
+@test "reject: scheduler.input_buffer 0" {
+  lint "${RP}.scheduler.input_buffer = 0"
+  rejected scheduler.input_buffer
+}
+
+@test "reject: scheduler.input_buffer not an integer (1.5)" {
+  lint "${RP}.scheduler.input_buffer = 1.5"
+  rejected scheduler.input_buffer
+}
+
+@test "reject: scheduler.step not a string" {
+  lint "${RP}.scheduler.step = 3"
+  rejected scheduler.step
+}
+
+@test "reject: missing scheduler.step" {
+  lint "del(${RP}.scheduler.step)"
+  rejected step
+}
+
+@test "reject: missing scheduler.node" {
+  lint "del(${RP}.scheduler.node)"
+  rejected node
+}
+
+@test "reject: missing scheduler.wiring.enabled" {
+  lint "del(${RP}.scheduler.wiring.enabled)"
+  rejected enabled
+}
+
+@test "reject: missing scheduler.input_buffer" {
+  lint "del(${RP}.scheduler.input_buffer)"
+  rejected input_buffer
+}
+
+@test "reject: unknown key under scheduler" {
+  lint "${RP}.scheduler.no_such_key = 1"
+  rejected no_such_key
 }

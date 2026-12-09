@@ -1,16 +1,22 @@
 #!/usr/bin/env bats
 # #21 node confidence_gate, end to end: a vision_interfaces/SegmentationResult
-# on ~/input/segmentation comes out filtered on ~/output/gated.
+# on ~/input/segmentation comes out filtered on ~/output/gated. The node is
+# always driven by the scheduler: these specs put it into CONTINUOUS first
+# (exchange -> continuous_on, fake scheduler on the repo param file's
+# scheduler.node / scheduler.step).
 #
 # - header and prompt_name are passed on unchanged; each kept instance keeps
 #   instance_id, confidence and mask, and gets a fresh rle (COCO compressed
 #   counts, core/README.md) and bbox (RegionOfInterest, do_rectify false).
 # - processing.confidence_threshold / selection / top_n take effect.
 # - an empty instances array is published as an empty array.
-# - PROVISIONAL (#21, seg-lead 2026-12-09): an instance whose mask is not
-#   valid mono8 (wrong encoding, data length != step * height) drops the
-#   whole message: nothing is published, an error is logged, the node keeps
-#   running.
+# - An instance whose mask is not valid mono8 (wrong encoding, data length
+#   != step * height) is skipped; the other instances are gated and
+#   published as usual, a warning is logged, the node keeps running (no
+#   FAILED in CONTINUOUS, contract 5.2)
+#   (coordinator 12-08: skip the failed items, report them; replaces the
+#   round-2 provisional "drop the whole message"). Under the scheduler the
+#   skipped ones go into the DONE detail (04_scheduler.bats).
 #
 # Known answer: mask 3x2, rows [0 255 255] [0 255 0] -> column-major counts
 # [2, 3, 1] -> rle "231", bbox (1, 0, 2, 2). All-zero 3x2 -> "6", (0,0,0,0);
@@ -149,27 +155,43 @@ ids() { json_get "${GOT}" '[i["id"] for i in m["instances"]]'; }
   [ "$(ids)" = "[3]" ]
 }
 
-# --- invalid mask (PROVISIONAL) ---------------------------------------------------
+# --- invalid mask: skip the instance, keep the rest -----------------------------
 
-# bad_mask_dropped <bad instance json>: nothing is published for a message
-# holding it, an error is logged, and the node still serves the next one.
-bad_mask_dropped() {
+RGB8='{"id": 9, "conf": 0.9, "w": 1, "h": 1, "encoding": "rgb8", "data": [0, 0, 0], "step": 3}'
+SHORT='{"id": 8, "conf": 0.95, "w": 3, "h": 2, "step": 3, "data": [0, 255, 0, 255]}'
+
+# bad_mask_skipped <bad instance json> <bad id>: the message is published
+# without the bad instance, the others gated as usual; a warning naming the
+# instance is logged; the node still serves the next message.
+bad_mask_skipped() {
   start_node
-  # The node must be up and subscribed first, or "nothing arrived" proves nothing.
-  wait_for_endpoints || return 1
-  run gate_exchange "$(msg bad "${KNOWN}" "$1")" 8
-  echo "bad message -> ${output}"
-  [ "${output}" = "NONE" ] || { echo "expected nothing on ${OUT_TOPIC}"; return 1; }
+  exchange "$(msg bad "${KNOWN}" "$1" "${FULL}")"
+  [ "$(json_get "${GOT}" 'm["request_id"]')" = "bad" ] || return 1
+  [ "$(ids)" = "[1, 3]" ] || { echo "expected [1, 3], got $(ids)"; return 1; }
+  [ "$(json_get "${GOT}" '[i["rle"] for i in m["instances"]]')" = "['231', '06']" ] || return 1
   kill -0 "${NODE_PID}" 2>/dev/null || { echo "node exited"; dump_node_log; return 1; }
-  grep -qiE 'error' "${NODE_LOG}" || { echo "no error logged"; dump_node_log; return 1; }
+  grep -iE 'warn' "${NODE_LOG}" | grep -q "$2" || { echo "no warning naming instance $2"; dump_node_log; return 1; }
   exchange "$(msg good "${KNOWN}")"
   [ "$(json_get "${GOT}" 'm["request_id"]')" = "good" ]
 }
 
-@test "PROVISIONAL: mask encoding rgb8 -> message dropped, error logged, node keeps running" {
-  bad_mask_dropped '{"id": 9, "conf": 0.9, "w": 1, "h": 1, "encoding": "rgb8", "data": [0, 0, 0], "step": 3}'
+@test "mask encoding rgb8: that instance skipped, the rest published, warning logged" {
+  bad_mask_skipped "${RGB8}" 9
 }
 
-@test "PROVISIONAL: mask data length != step * height -> message dropped, error logged" {
-  bad_mask_dropped '{"id": 9, "conf": 0.9, "w": 3, "h": 2, "step": 3, "data": [0, 255, 0, 255]}'
+@test "mask data length != step * height: that instance skipped, the rest published, warning logged" {
+  bad_mask_skipped "${SHORT}" 8
+}
+
+@test "every mask invalid: empty instances array published, header kept" {
+  start_node
+  exchange "$(msg allbad "${RGB8}" "${SHORT}")"
+  [ "$(json_get "${GOT}" 'm["request_id"]')" = "allbad" ]
+  [ "$(json_get "${GOT}" 'm["instances"]')" = "[]" ]
+}
+
+@test "selection best: a skipped (invalid) instance never wins" {
+  start_node -p processing.selection:=best
+  exchange "$(msg bestbad "${KNOWN}" "${SHORT}")"
+  [ "$(ids)" = "[1]" ]
 }

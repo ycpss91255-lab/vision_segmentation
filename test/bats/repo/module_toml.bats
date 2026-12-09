@@ -72,3 +72,8 @@ assert not (ins & outs), ins & outs
 '
   [ "${status}" -eq 0 ]
 }
+
+@test "no [request_params]: the confidence gate reads no Run.params key" {
+  mt 'assert "request_params" not in d, d.get("request_params")'
+  [ "${status}" -eq 0 ]
+}

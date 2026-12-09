@@ -23,6 +23,20 @@ RUN git clone --branch "${VISION_INTERFACES_TAG}" --depth 1 \
         --install-base install --merge-install \
     && rm -rf build log src
 ENV VISION_INTERFACES_SETUP=/opt/vision_interfaces/install/setup.bash
+# pipeline_scheduler_msgs (StepCommand / StepStatus / Wiring) at a fixed tag,
+# the same way, for the integration package pipeline_scheduler_step (Cargo
+# git dependency at the same tag). Until ros_node-rs#9 (interfaces.repos).
+ARG PIPELINE_SCHEDULER_TAG="v0.1.1"
+RUN git clone --branch "${PIPELINE_SCHEDULER_TAG}" --depth 1 \
+        https://github.com/ycpss91255-lab/pipeline_scheduler.git \
+        /opt/pipeline_scheduler/src/pipeline_scheduler \
+    && cd /opt/pipeline_scheduler \
+    && source /opt/ros/humble/setup.bash \
+    && colcon build --base-paths src/pipeline_scheduler/pipeline_scheduler_msgs \
+        --packages-select pipeline_scheduler_msgs \
+        --install-base install --merge-install \
+    && rm -rf build log src
+ENV PIPELINE_SCHEDULER_SETUP=/opt/pipeline_scheduler/install/setup.bash
 
 # hadolint ignore=DL3006
 FROM ${TEST_TOOLS_IMAGE} AS test-tools-stage

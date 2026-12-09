@@ -2,7 +2,9 @@
 # #21 topic names of the node's ports (node-spec "topic 名稱覆蓋", as the
 # ros_node-rs template's 05_topic_override): repo param file < deployment
 # param file < -p; -r ~/input/segmentation only applies while the parameter
-# keeps its default (-p wins over -r).
+# keeps its default (-p wins over -r). The scheduler's own endpoints
+# (step_command, step_status, wiring) are left out of the comparison; no
+# Wiring is announced here, so layer 4 does not apply.
 
 setup_file() {
   load node_helper
