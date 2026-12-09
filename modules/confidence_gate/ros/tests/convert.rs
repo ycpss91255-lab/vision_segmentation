@@ -1,17 +1,3 @@
-//! #21: conversion between the ROS messages of vision_interfaces v0.1.0 and
-//! the core types, in `confidence_gate_ros::convert`.
-//!
-//! - `mask_from_image(&Image) -> Result<Mask, ConvertError>`: a mono8
-//!   `sensor_msgs/Image` (0 / 255) to a core `Mask` (width, height, row-major
-//!   data without the per-row padding of `step`). Any other encoding, a
-//!   `step` smaller than `width` or `data.len() != step * height` is an
-//!   error, never a panic.
-//! - `roi_from_bbox(&BBox) -> RegionOfInterest`: the core bounding box as a
-//!   `sensor_msgs/RegionOfInterest` with `do_rectify` false.
-//!
-//! Needs the vision_interfaces bindings (the module image's devel stage)
-//! and a sourced ROS environment, like the rest of this crate.
-
 use confidence_gate_ros::confidence_gate_core::{BBox, Mask};
 use confidence_gate_ros::convert::{mask_from_image, roi_from_bbox, ConvertError};
 use ros_env::sensor_msgs::msg::{Image, RegionOfInterest};
@@ -27,7 +13,6 @@ fn image(encoding: &str, width: u32, height: u32, step: u32, data: Vec<u8>) -> I
     }
 }
 
-/// Foreground (non-zero) pattern of a mask, row-major.
 fn foreground(mask: &Mask) -> Vec<bool> {
     mask.data().iter().map(|&v| v != 0).collect()
 }
@@ -35,8 +20,6 @@ fn foreground(mask: &Mask) -> Vec<bool> {
 fn bools(v: &[u8]) -> Vec<bool> {
     v.iter().map(|&v| v != 0).collect()
 }
-
-// --- Image (mono8) -> Mask ----------------------------------------------------
 
 #[test]
 fn mono8_without_padding_keeps_size_and_pixels() {
@@ -49,11 +32,9 @@ fn mono8_without_padding_keeps_size_and_pixels() {
 
 #[test]
 fn mono8_with_row_padding_drops_the_padding() {
-    // width 3, step 5: two padding bytes per row, set non-zero on purpose.
-    let data = vec![
-        0, 255, 255, 7, 7, //
-        255, 0, 0, 9, 9,
-    ];
+    let first_row_with_padding = [0, 255, 255, 7, 7];
+    let second_row_with_padding = [255, 0, 0, 9, 9];
+    let data = [first_row_with_padding, second_row_with_padding].concat();
     let mask = mask_from_image(&image("mono8", 3, 2, 5, data)).expect("valid padded mono8");
     assert_eq!((mask.width(), mask.height()), (3, 2));
     assert_eq!(mask.data().len(), 6, "padding must not reach the mask");
@@ -75,13 +56,10 @@ fn empty_mono8_image_is_an_empty_mask() {
     assert!(mask.data().is_empty());
 }
 
-// --- invalid images are errors, not panics -------------------------------------
-
 fn assert_error(img: Image) -> ConvertError {
     match mask_from_image(&img) {
         Ok(m) => panic!("expected an error, got a {}x{} mask", m.width(), m.height()),
         Err(e) => {
-            // A real error type with a message.
             let as_error: &dyn std::error::Error = &e;
             assert!(!as_error.to_string().is_empty());
             e
@@ -118,7 +96,6 @@ fn data_longer_than_step_times_height_is_rejected() {
 
 #[test]
 fn padded_image_missing_its_last_padding_is_rejected() {
-    // step 5 x height 2 = 10 bytes expected, 8 given.
     assert_error(image("mono8", 3, 2, 5, vec![0; 8]));
 }
 
@@ -131,8 +108,6 @@ fn step_smaller_than_width_is_rejected() {
 fn huge_declared_size_with_little_data_is_rejected_without_panic() {
     assert_error(image("mono8", u32::MAX, u32::MAX, u32::MAX, vec![0; 4]));
 }
-
-// --- BBox -> RegionOfInterest -----------------------------------------------------
 
 #[test]
 fn bbox_to_region_of_interest() {

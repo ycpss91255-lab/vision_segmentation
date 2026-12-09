@@ -15,20 +15,13 @@ pipeline_scheduler_step.workspace = true
 rclrs.workspace = true
 ros-env.workspace = true
 
-# The node (ROS executable `ros2 run confidence_gate_ros confidence_gate`).
 [[bin]]
 name = "confidence_gate"
 path = "src/main.rs"
 
-# Health check `node_ready <node full name>` (confidence_gate_ros::ready).
 [[bin]]
 name = "node_ready"
 path = "src/bin/node_ready.rs"
 
-# cargo ament-build copies these directories to
-# share/confidence_gate_ros/{config,schema,launch}. share/config/ holds one
-# symlink per ../config/*.param.yaml (the copy follows them), the same
-# layout as the ros_node-rs template; a file entry would land in
-# share/confidence_gate_ros/ itself, not in config/.
 [package.metadata.ros]
 install_to_share = ["share/config", "../schema", "../launch"]
