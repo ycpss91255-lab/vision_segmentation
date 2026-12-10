@@ -1,0 +1,12 @@
+# sample
+
+## Development
+
+```bash
+just test
+just lint
+```
+
+CI runs the same two commands in the `gate` job.
+
+The ruleset's required checks are `gate` and `lint-all`, declared in `.github/required-checks`.
