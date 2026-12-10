@@ -34,7 +34,9 @@ just test       # repo specs (test/bats/repo), then each module's cargo test
 just lint       # each module: cargo fmt --check, cargo clippy -D warnings
 ```
 
-CI runs the same three commands in the `gate` job.
+CI runs the same two commands in the `gate` job.
+
+`gate` is the only required check of the `main` ruleset, and the merge queue waits for it too. The name comes from `.github/required-checks`; to rename it, change both that file and the workflow, since the tests compare the two.
 
 ## License
 
