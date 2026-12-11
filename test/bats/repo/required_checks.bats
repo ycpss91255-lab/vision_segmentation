@@ -24,30 +24,36 @@ rc_workflow_files() {
   find "$1/.github/workflows" -maxdepth 1 -type f \( -name '*.yaml' -o -name '*.yml' \) 2>/dev/null | sort
 }
 
+rc_job_hits() {
+  local f
+  while IFS= read -r f; do
+    N="$2" yq '.jobs // {} | to_entries | map(select(.value.uses == null and .value.strategy.matrix == null and (.value.name // .key) == strenv(N))) | .[].key' "${f}" |
+      sed "s|^|${f}:|"
+  done < <(rc_workflow_files "$1")
+}
+
 rc_job_errors() {
-  local root="$1" name f hits wf events ev
+  local name hits
   while IFS= read -r name; do
-    [ -n "${name}" ] || continue
-    hits=""
-    while IFS= read -r f; do
-      hits+="$(N="${name}" yq '.jobs | to_entries | map(select((.value.name // .key) == strenv(N))) | .[].key' "${f}" |
-        sed "s|^|${f}:|")"$'\n'
-    done < <(rc_workflow_files "${root}")
-    hits="$(sed '/^$/d' <<<"${hits}")"
+    hits="$(rc_job_hits "$1" "${name}")"
     if [ -z "${hits}" ]; then
       echo "${name}: no job reports this check"
-      continue
-    fi
-    if [ "$(wc -l <<<"${hits}")" -ne 1 ]; then
+    elif [ "$(wc -l <<<"${hits}")" -ne 1 ]; then
       echo "${name}: reported by more than one job: ${hits//$'\n'/ }"
-      continue
     fi
+  done < <(rc_names "$1")
+}
+
+rc_trigger_errors() {
+  local name hits wf ev
+  while IFS= read -r name; do
+    hits="$(rc_job_hits "$1" "${name}")"
+    [ -n "${hits}" ] && [ "$(wc -l <<<"${hits}")" -eq 1 ] || continue
     wf="${hits%:*}"
-    events="$(vs_workflow_events "${wf}")"
     for ev in pull_request merge_group; do
-      grep -qx "${ev}" <<<"${events}" || echo "${name}: workflow ${wf##*/} has no '${ev}' trigger"
+      vs_workflow_events "${wf}" | grep -qx "${ev}" || echo "${name}: workflow ${wf##*/} has no '${ev}' trigger"
     done
-  done < <(rc_names "${root}")
+  done < <(rc_names "$1")
 }
 
 rc_readme_mention_errors() {
@@ -87,6 +93,7 @@ rc_readme_count_errors() {
 rc_all_errors() {
   rc_decl_errors "$1"
   rc_job_errors "$1"
+  rc_trigger_errors "$1"
   rc_readme_mention_errors "$1"
   rc_readme_count_errors "$1"
 }
@@ -117,14 +124,14 @@ rc_expect() {
   [ -f "${VS_SRC}/.github/required-checks" ] || vs_fail "missing .github/required-checks"
   run rc_job_errors "${VS_SRC}"
   echo "${output}"
-  [ -z "$(grep -v "trigger$" <<<"${output}")" ]
+  [ -z "${output}" ]
 }
 
 @test "the workflow of every required check triggers on pull_request and merge_group" {
   [ -f "${VS_SRC}/.github/required-checks" ] || vs_fail "missing .github/required-checks"
-  run rc_job_errors "${VS_SRC}"
+  run rc_trigger_errors "${VS_SRC}"
   echo "${output}"
-  [ -z "$(grep "trigger$" <<<"${output}")" ]
+  [ -z "${output}" ]
 }
 
 @test "README names .github/required-checks and every required check" {
