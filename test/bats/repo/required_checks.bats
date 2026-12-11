@@ -208,6 +208,26 @@ EOF
   rc_expect "gate: reported by more than one job"
 }
 
+@test "sample: matrix job does not count (its check name carries the matrix values)" {
+  rc_sample
+  sed -i '/^  build:$/,/^$/ s/^    runs-on: ubuntu-latest$/    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        os: [a, b]/' "${R}/.github/workflows/ci.yaml"
+  rc_expect "gate: no job reports this check"
+}
+
+@test "sample: reusable workflow call does not count (its check name is prefixed by the caller)" {
+  rc_sample
+  sed -i '/^  build:$/,/^$/ { /^    runs-on:/d; /^    steps:/d; /^      - run:/d; s/^    name: gate$/    name: gate\n    uses: org\/repo\/.github\/workflows\/x.yaml@main/ }' "${R}/.github/workflows/ci.yaml"
+  rc_expect "gate: no job reports this check"
+}
+
+@test "sample: workflow without jobs is skipped" {
+  rc_sample
+  printf 'name: Empty\non: [workflow_dispatch]\n' >"${R}/.github/workflows/empty.yaml"
+  run rc_all_errors "${R}"
+  echo "${output}"
+  [ -z "${output}" ]
+}
+
 @test "sample: workflow without merge_group fails" {
   rc_sample
   sed -i '/^  merge_group:$/d' "${R}/.github/workflows/ci.yaml"
