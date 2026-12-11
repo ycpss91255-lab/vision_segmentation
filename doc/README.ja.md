@@ -34,7 +34,9 @@ just test       # repo 仕様テスト（test/bats/repo）、続いて各モジ�
 just lint       # 各モジュール：cargo fmt --check、cargo clippy -D warnings
 ```
 
-CI の `gate` job が同じ 3 つのコマンドを実行します。
+CI の `gate` job が同じ 2 つのコマンドを実行します。
+
+`gate` は `main` ruleset で唯一の必須 check で、merge queue もこれを待ちます。名前は `.github/required-checks` で宣言されています。名前を変えるときは、このファイルと workflow を両方変更してください。テストが両者を照合します。
 
 ## ライセンス
 

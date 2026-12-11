@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+
+jobs:
+  build:
+    name: gate
+    runs-on: ubuntu-latest
+    steps:
+      - run: just test
+
+  lint-all:
+    runs-on: ubuntu-latest
+    steps:
+      - run: just lint
+
+  gate:
+    name: unit
+    runs-on: ubuntu-latest
+    steps:
+      - run: just test

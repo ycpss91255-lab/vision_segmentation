@@ -34,7 +34,9 @@ just test       # repo 规格测试（test/bats/repo），再跑各模块的 car
 just lint       # 各模块：cargo fmt --check、cargo clippy -D warnings
 ```
 
-CI 的 `gate` job 执行同样三个命令。
+CI 的 `gate` job 执行同样两个命令。
+
+`gate` 是 `main` ruleset 唯一的必要 check，merge queue 也等它。名称来自 `.github/required-checks`；改名时要同时改这个文件和 workflow，测试会比对两者。
 
 ## 许可证
 
