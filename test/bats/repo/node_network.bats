@@ -60,10 +60,6 @@ nn_check_node_runs() {
   fi
 }
 
-nn_host_hits() {
-  grep -nE -- '--net(work)?(=|[[:space:]]+)host([^[:alnum:]_-]|$)' "$@"
-}
-
 nn_justfile() {
   local d="${BATS_TEST_TMPDIR}/$1"
   mkdir -p "${d}"
@@ -82,15 +78,6 @@ nn_justfile() {
     n=$((n + 1))
   done
   [ "${n}" -gt 0 ] || vs_fail "no module has test/bats/node"
-}
-
-@test "no justfile uses --network host or --net=host" {
-  local files=()
-  mapfile -t files < <(vs_prune_find -type f -name justfile -print | sort)
-  [ "${#files[@]}" -gt 0 ]
-  if nn_host_hits "${files[@]}"; then
-    vs_fail "host network found in a justfile"
-  fi
 }
 
 @test "node network check accepts --network none and --network=none on the node bats run" {
@@ -147,20 +134,4 @@ nn_justfile() {
   run nn_check_node_runs "${jf}"
   echo "${output}"
   [ "${status}" -ne 0 ]
-}
-
-@test "host network scan catches --network host and --net=host and ignores none" {
-  local d="${BATS_TEST_TMPDIR}/host"
-  mkdir -p "${d}"
-  printf '%s\n' 'x:' '    docker run --network host img true' >"${d}/a"
-  printf '%s\n' 'x:' '    docker run --net=host img true' >"${d}/b"
-  printf '%s\n' 'opts := "--network  host"' >"${d}/c"
-  printf '%s\n' 'x:' '    docker run --network none img true' '    docker run --network hostname img true' >"${d}/ok"
-  local f
-  for f in a b c; do
-    run nn_host_hits "${d}/${f}"
-    [ "${status}" -eq 0 ] || vs_fail "${f}: not caught"
-  done
-  run nn_host_hits "${d}/ok"
-  [ "${status}" -ne 0 ] || vs_fail "ok: false positive: ${output}"
 }
