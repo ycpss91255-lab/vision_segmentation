@@ -19,7 +19,7 @@ test *args: image test-image
     set -uo pipefail
     rc=0
     {{cargo_run}} '{{ros_env}} && {{clean_ros_link_crates_on_prefix_change}} && cargo test --workspace --locked' || rc=$?
-    docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
+    docker run --rm --network none -u "$(id -u):$(id -g)" -e HOME=/tmp \
         -v "{{repo}}:/ws:ro" -v "{{repo}}/.cargo-home:/cargo-home" -e CARGO_HOME=/cargo-home \
         -e CG_SRC=/ws/modules/confidence_gate \
         {{test_image}} bats --print-output-on-failure "$@" /ws/modules/confidence_gate/test/bats/node || rc=$?
