@@ -35,11 +35,21 @@ teardown() {
   [ -z "${hits}" ]
 }
 
+@test "no C or C++ compiler, make or colcon on PATH" {
+  rt_env
+  local c hits=""
+  for c in gcc cc g++ c++ make colcon; do
+    command -v "${c}" >/dev/null && hits+="${c} "
+  done
+  echo "${hits}"
+  [ -z "${hits}" ]
+}
+
 @test "no Rust source or Cargo file under the confidence_gate_ros prefix" {
   rt_env
   local prefix hits
   prefix="$(ros2 pkg prefix "${PKG}")"
-  hits="$(find "${prefix}" \( -name '*.rs' -o -name 'Cargo.*' \) -path "*${PKG}*" -print)"
+  hits="$(find "${prefix}" \( -name '*.rs' -o -name 'Cargo.*' \) -print)"
   echo "${hits}"
   [ -z "${hits}" ]
 }
@@ -91,6 +101,19 @@ teardown() {
   echo "${output}"
   [ "${status}" -eq 0 ]
   ! grep -q 'not found' <<<"${output}"
+}
+
+@test "the executables are release builds without debug info" {
+  rt_env
+  local dir exe secs
+  dir="$(ros2 pkg prefix "${PKG}")/lib/${PKG}"
+  for exe in "${dir}"/*; do
+    secs="$(rt_elf_sections "${exe}")" || { echo "not ELF: ${exe}"; return 1; }
+    if grep -x '\.debug_info' <<<"${secs}"; then
+      echo "debug info in ${exe}"
+      return 1
+    fi
+  done
 }
 
 @test "ros2 launch confidence_gate.launch.xml starts the node /confidence_gate" {
