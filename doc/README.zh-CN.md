@@ -27,7 +27,7 @@ ROS 2 node `confidence_gate`（包 `confidence_gate_ros`）订阅 `~/input/segme
 
 ## 开发
 
-所有构建与测试都在 Docker 内执行（模块使用共享镜像 `ros_node-rs:main-rust-base`），主机上不安装任何东西。需要 `docker` 和 `just`。
+所有构建与测试都在 Docker 内执行（模块使用共享镜像 `ros_node-rs:main-rust-base`），主机上不安装任何东西。需要 `docker` 和 `just`。node 遵循 ros_node-rs 模板 v0.1.0-rc2。node 规格测试的容器使用私有 IPC namespace（`--ipc private`），不共用主机的 `/dev/shm`。
 
 ```bash
 just test       # repo 规格测试（test/bats/repo），再跑各模块的 cargo test

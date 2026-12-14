@@ -27,7 +27,7 @@ Behaviour, parameters, RLE format and errors are described in [modules/confidenc
 
 ## Development
 
-All builds and tests run inside Docker (modules use the shared image `ros_node-rs:main-rust-base`); nothing is installed on the host. Requires `docker` and `just`.
+All builds and tests run inside Docker (modules use the shared image `ros_node-rs:main-rust-base`); nothing is installed on the host. Requires `docker` and `just`. The node follows the ros_node-rs template v0.1.0-rc2. Node specs run their container with a private IPC namespace (`--ipc private`), so they do not share the host's `/dev/shm`.
 
 ```bash
 just test       # repo specs (test/bats/repo), then each module's cargo test
