@@ -200,3 +200,45 @@ done_detail() { sched_get "[s['detail'] for s in m['status'] if s['rid'] == '$1'
   exited_by_itself
   grep -qF scheduler.node <<<"${output}"
 }
+
+cmd_skip() {
+  echo "{\"cmd\": {\"rid\": \"$1\", \"mode\": \"ONCE\", \"timeout_ms\": $2, \"step\": \"${SCHED_STEP}\", \"skipped\": $3}}"
+}
+
+@test "ONCE with an empty skipped_inputs: paired as before, one result, DONE" {
+  start_sched_node
+  sched "[${ready}, $(cmd_skip e0 5000 '[]'), $(data e0 "${KNOWN}")]"
+  [ "$(states e0)" = "['STARTED', 'DONE']" ]
+  [ "$(outs)" = "['e0']" ]
+}
+
+@test "ONCE, skipped_inputs names a port this step does not have: ignored, paired as usual, DONE" {
+  start_sched_node
+  sched "[${ready}, $(cmd_skip n1 5000 '["other_port"]'), {\"sleep\": 1}, $(data n1 "${KNOWN}")]"
+  [ "$(states n1)" = "['STARTED', 'DONE']" ]
+  [ "$(outs)" = "['n1']" ]
+  [ "$(sched_get "m['out']['${OUT_TOPIC}'][0]['ids']")" = "[1]" ]
+}
+
+@test "ONCE, segmentation skipped: not waited for, the handler gets no input -> FAILED long before the timeout, no output" {
+  start_sched_node
+  sched "[${ready}, $(cmd_skip s1 60000 '["segmentation"]')]" 2
+  [ "$(states s1)" = "['STARTED', 'FAILED']" ]
+  done_detail s1 | grep -q "segmentation"
+  [ "$(outs)" = "[]" ]
+}
+
+@test "ONCE, segmentation skipped although its data arrived first: input not used, no output" {
+  start_sched_node
+  sched "[${ready}, $(data s2 "${KNOWN}"), {\"sleep\": 1}, $(cmd_skip s2 60000 '["segmentation"]')]" 2
+  [ "$(states s2)" = "['STARTED', 'FAILED']" ]
+  [ "$(outs)" = "[]" ]
+}
+
+@test "ONCE after a skipped one still pairs normally (node keeps running)" {
+  start_sched_node
+  sched "[${ready}, $(cmd_skip s3 60000 '["segmentation"]'), {\"sleep\": 1}, $(cmd ok ONCE), $(data ok "${KNOWN}")]"
+  [ "$(states s3)" = "['STARTED', 'FAILED']" ]
+  [ "$(states ok)" = "['STARTED', 'DONE']" ]
+  [ "$(outs)" = "['ok']" ]
+}
