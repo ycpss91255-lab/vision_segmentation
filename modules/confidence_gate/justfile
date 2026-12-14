@@ -1,6 +1,7 @@
 git_tag := shell('sh "$1" "$2"', repo / "script/image_tag.sh", justfile_directory())
 image := "vision_segmentation-confidence_gate:devel" + if git_tag == "" { "" } else { "-" + git_tag }
 test_image := "vision_segmentation-confidence_gate:test" + if git_tag == "" { "" } else { "-" + git_tag }
+runtime_test_image := "vision_segmentation-confidence_gate:runtime-test" + if git_tag == "" { "" } else { "-" + git_tag }
 repo := justfile_directory() / ".." / ".."
 test_tools_image := "ghcr.io/ycpss91255-lab/test-tools:" + trim(read(repo / ".base/.version"))
 cargo_run := "docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v \"" + repo + "\":/ws -w /ws/modules/confidence_gate -e CARGO_HOME=/ws/.cargo-home " + image + " bash -c"
@@ -14,8 +15,11 @@ image:
 test-image:
     docker build -q --target devel-test --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -t {{test_image}} "{{justfile_directory()}}"
 
+runtime-test-image:
+    docker build -q --target runtime-test --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -t {{runtime_test_image}} "{{justfile_directory()}}"
+
 [positional-arguments]
-test *args: image test-image
+test *args: image test-image runtime-test-image
     #!/usr/bin/env bash
     set -uo pipefail
     rc=0
