@@ -4,6 +4,8 @@ setup() {
   load test_helper
 }
 
+IT_VARS=(spec_image image test_image runtime_test_image)
+
 it_git() {
   local d="$1"
   shift
@@ -30,7 +32,7 @@ it_repo() {
 it_justfile() {
   case "$1" in
     spec_image) echo "justfile" ;;
-    image | test_image) echo "modules/confidence_gate/justfile" ;;
+    image | test_image | runtime_test_image) echo "modules/confidence_gate/justfile" ;;
     *) return 1 ;;
   esac
 }
@@ -65,7 +67,7 @@ it_valid_ref() {
 
 it_check_valid() {
   local d="$1" var v
-  for var in spec_image image test_image; do
+  for var in "${IT_VARS[@]}"; do
     v="$(it_eval "${d}" "${var}" 2>&1)" || vs_fail "${var}: just --evaluate failed: ${v}" || return 1
     echo "${var}=${v}"
     it_valid_ref "${v}" || vs_fail "${var}: [${v}] is not a valid docker image reference" || return 1
@@ -113,7 +115,7 @@ it_check_valid() {
   local a b var va vb
   a="$(it_repo a feat/alpha)"
   b="$(it_repo b feat/beta)"
-  for var in spec_image image test_image; do
+  for var in "${IT_VARS[@]}"; do
     va="$(it_eval "${a}" "${var}")"
     vb="$(it_eval "${b}" "${var}")"
     echo "${var}: feat/alpha=${va} feat/beta=${vb}"
@@ -125,7 +127,7 @@ it_check_valid() {
   local m f var vm vf
   m="$(it_repo m main)"
   f="$(it_repo f fix/30-x)"
-  for var in spec_image image test_image; do
+  for var in "${IT_VARS[@]}"; do
     vm="$(it_eval "${m}" "${var}")"
     vf="$(it_eval "${f}" "${var}")"
     echo "${var}: main=${vm} fix/30-x=${vf}"
@@ -133,14 +135,14 @@ it_check_valid() {
   done
 }
 
-@test "the three tags stay distinct from each other on one branch" {
-  local d s i t
+@test "the tags stay distinct from each other on one branch" {
+  local d var tags=()
   d="$(it_repo d feat/alpha)"
-  s="$(it_eval "${d}" spec_image)"
-  i="$(it_eval "${d}" image)"
-  t="$(it_eval "${d}" test_image)"
-  echo "spec_image=${s} image=${i} test_image=${t}"
-  [ "${s}" != "${i}" ] && [ "${s}" != "${t}" ] && [ "${i}" != "${t}" ]
+  for var in "${IT_VARS[@]}"; do
+    tags+=("$(it_eval "${d}" "${var}")")
+  done
+  printf '%s\n' "${tags[@]}"
+  [ "$(printf '%s\n' "${tags[@]}" | sort -u | wc -l)" -eq "${#IT_VARS[@]}" ]
 }
 
 @test "branch names with slashes, capitals and symbols sanitize to valid docker tags" {
@@ -170,7 +172,7 @@ it_check_valid() {
   d="$(it_repo wd feat/alpha)"
   w="${BATS_TEST_TMPDIR}/wd/elsewhere"
   mkdir -p "${w}"
-  for var in spec_image image test_image; do
+  for var in "${IT_VARS[@]}"; do
     jf="${d}/$(it_justfile "${var}")"
     v="$(it_eval "${d}" "${var}")"
     w_v="$(just --justfile "${jf}" --working-directory "${w}" --evaluate "${var}")"
@@ -183,7 +185,7 @@ it_check_valid() {
 @test "manual override wins for every tag (just --evaluate var=x var)" {
   local d var v
   d="$(it_repo o feat/alpha)"
-  for var in spec_image image test_image; do
+  for var in "${IT_VARS[@]}"; do
     v="$(it_eval "${d}" "${var}" "${var}=override-${var//_/-}:manual")"
     echo "${var}=${v}"
     [ "${v}" = "override-${var//_/-}:manual" ] || vs_fail "${var} override ignored: ${v}"
@@ -199,10 +201,11 @@ it_check_valid() {
   grep -qE -- '-t ovr-spec:x( |$)' <<<"${dry}" || vs_fail "spec-image does not build ovr-spec:x"
   dry="$(just --justfile "${d}/modules/confidence_gate/justfile" \
     --working-directory "${d}/modules/confidence_gate" \
-    --dry-run image=ovr-img:x test_image=ovr-test:x test 2>&1)"
+    --dry-run image=ovr-img:x test_image=ovr-test:x runtime_test_image=ovr-rt:x test 2>&1)"
   echo "${dry}"
   grep -qE -- '-t ovr-img:x( |$)' <<<"${dry}" || vs_fail "image recipe does not build ovr-img:x"
   grep -qE -- '-t ovr-test:x( |$)' <<<"${dry}" || vs_fail "test-image recipe does not build ovr-test:x"
+  grep -qE -- '-t ovr-rt:x( |$)' <<<"${dry}" || vs_fail "runtime-test-image recipe does not build ovr-rt:x"
   grep -qE 'ovr-img:x bash -c' <<<"${dry}" || vs_fail "cargo run does not use ovr-img:x"
   grep -qE 'ovr-test:x bats ' <<<"${dry}" || vs_fail "node bats run does not use ovr-test:x"
 }
