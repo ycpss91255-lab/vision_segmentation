@@ -49,7 +49,8 @@ PY
 
 nn_check_node_runs() {
   local jf="$1" dry runs
-  dry="$(just --justfile "${jf}" --working-directory "$(dirname "${jf}")" --dry-run test 2>&1)" \
+  shift
+  dry="$(just --justfile "${jf}" --working-directory "$(dirname "${jf}")" --dry-run "$@" test 2>&1)" \
     || vs_fail "${jf}: just --dry-run test failed: ${dry}" || return 1
   runs="$(nn_docker_runs "${dry}")" || vs_fail "${jf}: ${runs}" || return 1
   echo "${runs}"
@@ -74,7 +75,7 @@ nn_justfile() {
   for m in $(vs_modules); do
     [ -d "${VS_SRC}/modules/${m}/test/bats/node" ] || continue
     [ -f "${VS_SRC}/modules/${m}/justfile" ] || vs_fail "modules/${m}: test/bats/node exists but no justfile"
-    nn_check_node_runs "${VS_SRC}/modules/${m}/justfile"
+    nn_check_node_runs "${VS_SRC}/modules/${m}/justfile" git_tag=dry-run
     n=$((n + 1))
   done
   [ "${n}" -gt 0 ] || vs_fail "no module has test/bats/node"
