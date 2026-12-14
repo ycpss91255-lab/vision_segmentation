@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Node specs run their container with `--ipc private`, so they do not share the host's `/dev/shm` (#45).
 - Every foreground `ros2` call in the node and runtime specs has a time limit (`timeout --kill-after`); `wait_for_endpoints` retries within a 30 s overall limit, each `ros2 node info` call bounded (#45).
 - README records the ros_node-rs template version (v0.1.0-rc2) (#45).
+- `pipeline_scheduler_step` and the `pipeline_scheduler_msgs` built in the Dockerfile pinned to v0.2.0-rc2 (was v0.2.0-rc1) (#46). Interface unchanged; behaviour of `confidence_gate` unchanged.
 
 ### Fixed
 
