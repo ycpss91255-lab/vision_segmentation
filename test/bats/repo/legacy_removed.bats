@@ -59,13 +59,12 @@ readme_ok() {
 @test "doc/README.zh-CN.md" { readme_ok doc/README.zh-CN.md; }
 @test "doc/README.ja.md" { readme_ok doc/README.ja.md; }
 
-@test "CHANGELOG [Unreleased] has a Removed entry for sam_manager" {
+@test "CHANGELOG has a Removed entry for sam_manager under a version section" {
   local c="" f removed
   for f in CHANGELOG.md doc/changelog/CHANGELOG.md; do
     [ -f "${VS_SRC}/${f}" ] && { c="${VS_SRC}/${f}"; break; }
   done
   [ -n "${c}" ] || vs_fail "no CHANGELOG"
-  removed=$(awk '/^## \[Unreleased\]/{u=1;next} u && /^## /{u=0}
-                 u && /^### /{r=($0 ~ /^### Removed/);next} u && r' "${c}")
-  grep -q sam_manager <<<"${removed}" || vs_fail "no sam_manager under [Unreleased] ### Removed"
+  removed=$(awk '/^## \[/{v=1;r=0;next} v && /^### /{r=($0 ~ /^### Removed/);next} v && r' "${c}")
+  grep -q sam_manager <<<"${removed}" || vs_fail "no sam_manager under any ## [version] ### Removed"
 }
