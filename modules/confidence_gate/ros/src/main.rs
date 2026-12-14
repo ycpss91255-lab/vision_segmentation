@@ -70,7 +70,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let logger = node.logger().clone();
         step.on_command(move |req: StepRequest| {
             let Some(msg) = req.input::<SegmentationResult>("segmentation") else {
-                req.failed("input 'segmentation' missing although paired");
+                req.failed("input 'segmentation' unavailable: skipped by scheduler or missing");
                 return;
             };
             match gate_and_publish(&config, &publisher, &logger, (*msg).clone()) {
