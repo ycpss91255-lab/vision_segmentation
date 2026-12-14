@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.1.0-rc1] - 2026-12-14
+
 ### Added
 
 - Rust confidence gate core (`modules/confidence_gate/core/`, crate `confidence_gate_core`, no ROS dependency): confidence threshold, selection mode (all / best / top N), COCO RLE and bbox per kept instance, typed `MaskError` / `ConfigError` (#21). See `modules/confidence_gate/core/README.md`.
@@ -15,9 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `.base` subtree (v0.43.0-rc9) and root `setup.toml`.
 - CI `.github/workflows/main.yaml`: base build-worker per module (amd64 + arm64) and the single required check `gate` (`just test`, `just lint`) on push to `main`, `v*` tags, pull requests, merge queue and manual dispatch (#21).
 - `justfile` (`just test`: repo specs `test/bats/repo`, then each module's cargo test and node specs; `just lint`: `script/lint/param_no_default.sh`, then each module's fmt + clippy) and lints `script/lint/param_schema.sh`, `script/lint/param_no_default.sh`; everything runs in Docker (#21).
+- Runtime image for `confidence_gate` (#33): `runtime` stage on `ros:humble-ros-core` with only the release build and its install trees (no Rust toolchain, no C/C++ compilers, no module sources); `ENV CONFIDENCE_GATE_SETUP` points at the `setup.bash` that brings in every dependency; `runtime-test` stage runs `test/bats/runtime` at build time, and `just test` builds it. Module `.dockerignore`.
+- Image publishing (#34): on a pushed `v*` tag (pre-releases included) CI publishes the runtime image to `ghcr.io/ycpss91255-lab/<module>` (amd64 + arm64) with base's publish-worker; no `latest` tag. Pull requests and the merge queue never publish.
+- `.github/required-checks` declares `gate` as the only required check; a repo spec compares it with the workflows and the README (#20).
+- Repo spec `no_comments.bats`: code outside `.base/` carries no comments (tool directives excepted) (#25).
 
 ### Changed
 
+- Comments removed from all code outside `.base/`; explanations live in commit messages and READMEs (#25).
+- Node specs run their container with `--network none`, so DDS traffic of parallel test runs on the same machine cannot cross (#28).
+- Local image tags (`spec_image`, `image`, `test_image`, `runtime_test_image`) carry the sanitised branch name (short hash when detached), computed by `script/image_tag.sh`; overrides still apply; CI and release tags are unchanged (#30).
+- Root `setup.toml` image rules start with `@basename` (no fixed `string:` rule), so each worktree gets its own image and compose project (#37).
 - Repo renamed from `vision_manager` to `vision_segmentation`; scope narrowed to the segmentation-domain pool, first version confidence gate only (ycpss91255-lab/vision_system#1 D19, D36) (#19).
 - README and translations (zh-TW / zh-CN / ja) rewritten for the new scope.
 - `pipeline_scheduler_step` and the `pipeline_scheduler_msgs` built in the Dockerfile pinned to v0.2.0-rc1 (was v0.1.1) (#39). Behaviour of `confidence_gate` unchanged: when the scheduler marks `segmentation` as skipped in a ONCE command, the input is not waited for and the step reports FAILED with no output, as when the input does not arrive.
@@ -28,3 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `sam_manager_msgs` ROS 2 interface package (`SegmentFromReference.srv`, `MaskRLE.msg`) — interfaces now live in `vision_interfaces` (D23) (#19).
 - Old colcon / pytest CI `build` job (`ros:humble-ros-base` container) — replaced by the `gate` check of `main.yaml` (#19, #21).
 - ADRs 0001–0004 (`docs/adr/`) and `doc/test/TEST.md`, which described the Python implementation (#19).
+
+[Unreleased]: https://github.com/ycpss91255-lab/vision_segmentation/compare/v0.1.0-rc1...HEAD
+[v0.1.0-rc1]: https://github.com/ycpss91255-lab/vision_segmentation/releases/tag/v0.1.0-rc1
