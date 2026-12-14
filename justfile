@@ -1,4 +1,5 @@
-spec_image := "vision_segmentation-spec"
+git_tag := shell('b=$(git symbolic-ref -q --short HEAD 2>/dev/null || git rev-parse -q --short HEAD 2>/dev/null) && printf %s "$b" | tr -c "A-Za-z0-9_.-" "-" | sed "s/^[.-]*//" | cut -c1-100 || true')
+spec_image := "vision_segmentation-spec" + if git_tag == "" { "" } else { ":" + git_tag }
 test_tools_image := "ghcr.io/ycpss91255-lab/test-tools:" + trim(read(justfile_directory() / ".base/.version"))
 
 spec-image:
