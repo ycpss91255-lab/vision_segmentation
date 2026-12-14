@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- When the scheduler skips `segmentation`, the FAILED detail of `confidence_gate` reads `input 'segmentation' unavailable: skipped by scheduler or missing` instead of the misleading `missing although paired` (#42).
+
 ## [v0.1.0-rc1] - 2026-12-14
 
 ### Added

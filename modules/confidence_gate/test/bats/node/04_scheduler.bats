@@ -218,6 +218,8 @@ cmd_skip() {
   sched "[${ready}, $(cmd_skip s1 60000 '["segmentation"]')]" 2
   [ "$(states s1)" = "['STARTED', 'FAILED']" ]
   done_detail s1 | grep -q "segmentation"
+  done_detail s1 | grep -q "skipped"
+  [[ "$(done_detail s1)" != *"although paired"* ]]
   [ "$(outs)" = "[]" ]
 }
 
@@ -225,6 +227,8 @@ cmd_skip() {
   start_sched_node
   sched "[${ready}, $(data s2 "${KNOWN}"), {\"sleep\": 1}, $(cmd_skip s2 60000 '["segmentation"]')]" 2
   [ "$(states s2)" = "['STARTED', 'FAILED']" ]
+  done_detail s2 | grep -q "skipped"
+  [[ "$(done_detail s2)" != *"although paired"* ]]
   [ "$(outs)" = "[]" ]
 }
 
