@@ -112,3 +112,81 @@ setup() {
   echo "first FROM resolves to: ${base}"
   [ "${base}" = "${SHARED_IMAGE}" ]
 }
+
+pl_image_rules() {
+  python3 -I - "$1" "$2" <<'PY'
+import sys, tomllib
+def rules(p):
+    with open(p, "rb") as f:
+        return [r.get("rule") for r in tomllib.load(f).get("image", {}).get("rules", [])]
+got, dist = rules(sys.argv[1]), rules(sys.argv[2])
+want = ["@basename"] + [r for r in dist if r != "@basename"]
+errs = []
+if not got or got[0] != "@basename":
+    errs.append(f"first [[image.rules]] is {got[:1]}, want @basename")
+strs = [r for r in got if str(r).startswith("string:")]
+if strs:
+    errs.append(f"string: rules present: {strs}")
+if got != want:
+    errs.append(f"rule order {got}, want {want}")
+print("\n".join(errs))
+sys.exit(1 if errs else 0)
+PY
+}
+
+pl_rules_fixture() {
+  local f="${BATS_TEST_TMPDIR}/setup.toml" r
+  : >"${f}"
+  for r in "$@"; do
+    printf '[[image.rules]]\nrule = "%s"\n\n' "${r}" >>"${f}"
+  done
+  echo "${f}"
+}
+
+@test "root setup.toml image rules: @basename first, no string:, rest in .base/dist order" {
+  run pl_image_rules "${VS_SRC}/setup.toml" "${VS_SRC}/.base/dist/setup.toml"
+  echo "${output}"
+  [ "${status}" -eq 0 ]
+}
+
+@test "image rules check accepts @basename then the .base/dist order" {
+  run pl_image_rules "$(pl_rules_fixture @basename prefix:docker_ suffix:_ws)" "${VS_SRC}/.base/dist/setup.toml"
+  echo "${output}"
+  [ "${status}" -eq 0 ]
+}
+
+@test "image rules check rejects a string: rule first" {
+  run pl_image_rules "$(pl_rules_fixture string:vision_segmentation prefix:docker_ suffix:_ws @basename)" "${VS_SRC}/.base/dist/setup.toml"
+  echo "${output}"
+  [ "${status}" -ne 0 ]
+  [[ "${output}" == *"want @basename"* ]]
+  [[ "${output}" == *"string: rules present"* ]]
+}
+
+@test "image rules check rejects a string: rule after @basename" {
+  run pl_image_rules "$(pl_rules_fixture @basename prefix:docker_ suffix:_ws string:vision_segmentation)" "${VS_SRC}/.base/dist/setup.toml"
+  echo "${output}"
+  [ "${status}" -ne 0 ]
+  [[ "${output}" == *"string: rules present"* ]]
+}
+
+@test "image rules check rejects the .base/dist order with @basename last" {
+  run pl_image_rules "$(pl_rules_fixture prefix:docker_ suffix:_ws @basename)" "${VS_SRC}/.base/dist/setup.toml"
+  echo "${output}"
+  [ "${status}" -ne 0 ]
+  [[ "${output}" == *"want @basename"* ]]
+}
+
+@test "image rules check rejects rules out of .base/dist order" {
+  run pl_image_rules "$(pl_rules_fixture @basename suffix:_ws prefix:docker_)" "${VS_SRC}/.base/dist/setup.toml"
+  echo "${output}"
+  [ "${status}" -ne 0 ]
+  [[ "${output}" == *"rule order"* ]]
+}
+
+@test "image rules check rejects a missing .base/dist rule" {
+  run pl_image_rules "$(pl_rules_fixture @basename prefix:docker_)" "${VS_SRC}/.base/dist/setup.toml"
+  echo "${output}"
+  [ "${status}" -ne 0 ]
+  [[ "${output}" == *"rule order"* ]]
+}
