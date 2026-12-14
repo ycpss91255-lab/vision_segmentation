@@ -86,6 +86,7 @@ pub_trigger_errors() {
 true push refs/tags/v0.1.0
 true push refs/tags/v0.1.0-rc1
 false push refs/heads/main
+false push refs/heads/v1
 false push refs/tags/release-1
 false pull_request refs/pull/1/merge
 false merge_group refs/heads/gh-readonly-queue/main/pr-1-abc
@@ -98,6 +99,8 @@ pub_image_errors() {
   j="$(pub_job "$1")" || { echo "${j}"; return; }
   name="$(J="${j}" yq '.jobs[strenv(J)].with.image_name // ""' "$1" | vs_norm_expr)"
   [ "${name}" = '${{ matrix.module }}' ] || echo "image_name is [${name}], want \${{ matrix.module }}"
+  got="$(J="${j}" yq '.jobs[strenv(J)].with.registry // "ghcr.io"' "$1")"
+  [ "${got}" = "ghcr.io" ] || echo "registry is [${got}], want ghcr.io"
   build="$(vs_build_worker_jobs "$1" | head -n1)"
   mods_pub="$(J="${j}" yq '.jobs[strenv(J)].strategy.matrix.module // [] | .[]' "$1" | sort)"
   mods_build="$(J="${build}" yq '.jobs[strenv(J)].strategy.matrix.module // [] | .[]' "$1" | sort)"
@@ -115,6 +118,15 @@ pub_target_errors() {
   [ "${target}" = "runtime" ] || echo "target is [${target}], want runtime"
   plats="$(J="${j}" yq '.jobs[strenv(J)].with.platforms // ""' "$1" | tr ',' '\n' | sed 's/[[:space:]]//g; /^$/d' | sort | paste -sd, -)"
   [ "${plats}" = "linux/amd64,linux/arm64" ] || echo "platforms are [${plats}], want linux/amd64,linux/arm64"
+}
+
+pub_pin_errors() {
+  local j build got want
+  j="$(pub_job "$1")" || { echo "${j}"; return; }
+  build="$(vs_build_worker_jobs "$1" | head -n1)"
+  got="$(J="${j}" yq '.jobs[strenv(J)].uses' "$1")"
+  want="$(J="${build}" yq '.jobs[strenv(J)].uses // ""' "$1")"
+  [ "${got##*@}" = "${want##*@}" ] || echo "publish-worker pinned at [${got##*@}], build-worker at [${want##*@}]"
 }
 
 pub_permission_errors() {
@@ -225,6 +237,12 @@ pub_expect_caught() {
   [ -z "${output}" ]
 }
 
+@test "main.yaml: publish-worker is pinned to the same base version as build-worker" {
+  run pub_pin_errors "${MAIN_WF}"
+  echo "${output}"
+  [ -z "${output}" ]
+}
+
 @test "main.yaml: publish job permissions are exactly contents: read and packages: write" {
   run pub_permission_errors "${MAIN_WF}"
   echo "${output}"
@@ -246,7 +264,7 @@ pub_expect_caught() {
 @test "checker: a correct temporary workflow passes every publish check" {
   local f fn errs all=""
   f="$(pub_good_wf)"
-  for fn in pub_trigger_errors pub_image_errors pub_target_errors pub_permission_errors pub_needs_errors pub_gate_errors; do
+  for fn in pub_trigger_errors pub_image_errors pub_target_errors pub_pin_errors pub_permission_errors pub_needs_errors pub_gate_errors; do
     errs="$("${fn}" "${f}")"
     [ -z "${errs}" ] || all+="${fn}: ${errs}"$'\n'
   done
@@ -275,6 +293,10 @@ pub_expect_caught() {
   pub_expect_caught pub_trigger_errors "$(pub_bad_wf ".jobs.publish.if = \"github.event_name == 'push'\"")"
 }
 
+@test "checker catches: publish on any ref named v* (branches too)" {
+  pub_expect_caught pub_trigger_errors "$(pub_bad_wf ".jobs.publish.if = \"github.event_name == 'push' && startsWith(github.ref_name, 'v')\"")"
+}
+
 @test "checker catches: publish on non-rc tags only" {
   pub_expect_caught pub_trigger_errors "$(pub_bad_wf ".jobs.publish.if = \"startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-rc')\"")"
 }
@@ -285,6 +307,10 @@ pub_expect_caught() {
 
 @test "checker catches: image_name fixed instead of matrix.module" {
   pub_expect_caught pub_image_errors "$(pub_bad_wf '.jobs.publish.with.image_name = "vision_segmentation"')"
+}
+
+@test "checker catches: registry other than ghcr.io" {
+  pub_expect_caught pub_image_errors "$(pub_bad_wf '.jobs.publish.with.registry = "docker.io"')"
 }
 
 @test "checker catches: publish matrix.module differs from the build job" {
@@ -301,6 +327,10 @@ pub_expect_caught() {
 
 @test "checker catches: amd64 only" {
   pub_expect_caught pub_target_errors "$(pub_bad_wf '.jobs.publish.with.platforms = "linux/amd64"')"
+}
+
+@test "checker catches: publish-worker pinned at another base version" {
+  pub_expect_caught pub_pin_errors "$(pub_bad_wf '.jobs.publish.uses = "ycpss91255-lab/base/.github/workflows/publish-worker.yaml@v0"')"
 }
 
 @test "checker catches: permissions missing packages: write" {
