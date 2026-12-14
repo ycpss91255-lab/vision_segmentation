@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `script/lint/param_schema.py` (run through `param_schema.sh`) supports `"format": "finite"`: a field marked with it fails on NaN, `.inf` and `-.inf` (ros_node-rs template v0.1.0-rc2) (#45).
+- Repo specs check that every foreground `ros2` call in the bats / bash tests runs under `timeout --kill-after`, that the node specs' `docker run` uses `--ipc private`, and that each module's `lint` recipe runs `cargo clippy -- -D warnings` (#45).
+- Node specs: a second SIGINT during shutdown and a `ros2 launch` Ctrl-C end the node cleanly; `wait_for_endpoints` returns within its overall limit when `ros2` hangs (#45).
+
 ### Changed
 
+- Node specs run their container with `--ipc private`, so they do not share the host's `/dev/shm` (#45).
+- Every foreground `ros2` call in the node and runtime specs has a time limit (`timeout --kill-after`); `wait_for_endpoints` retries within a 30 s overall limit, each `ros2 node info` call bounded (#45).
+- README records the ros_node-rs template version (v0.1.0-rc2) (#45).
 - `pipeline_scheduler_step` and the `pipeline_scheduler_msgs` built in the Dockerfile pinned to v0.2.0-rc2 (was v0.2.0-rc1) (#46). Interface unchanged; behaviour of `confidence_gate` unchanged.
 
 ### Fixed
 
+- `confidence_gate` no longer installs its signal handlers with `SA_RESETHAND`: a second SIGINT during shutdown (e.g. `ros2 launch` Ctrl-C) no longer kills the node before it cleans up; it exits 0 (#45).
 - When the scheduler skips `segmentation`, the FAILED detail of `confidence_gate` reads `input 'segmentation' unavailable: skipped by scheduler or missing` instead of the misleading `missing although paired` (#42).
 
 ## [v0.1.0-rc1] - 2026-12-14
