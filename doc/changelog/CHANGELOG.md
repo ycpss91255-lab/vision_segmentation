@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Repo renamed from `vision_manager` to `vision_segmentation`; scope narrowed to the segmentation-domain pool, first version confidence gate only (ycpss91255-lab/vision_system#1 D19, D36) (#19).
 - README and translations (zh-TW / zh-CN / ja) rewritten for the new scope.
+- `pipeline_scheduler_step` and the `pipeline_scheduler_msgs` built in the Dockerfile pinned to v0.2.0-rc1 (was v0.1.1) (#39). Behaviour of `confidence_gate` unchanged: when the scheduler marks `segmentation` as skipped in a ONCE command, the input is not waited for and the step reports FAILED with no output, as when the input does not arrive.
 
 ### Removed
 

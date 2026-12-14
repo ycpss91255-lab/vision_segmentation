@@ -370,6 +370,7 @@ for a in actions:
         m.step = c.get("step", step_name)
         m.mode = MODES[c["mode"]]
         m.timeout_ms = int(c.get("timeout_ms", 5000))
+        m.skipped_inputs = list(c.get("skipped", []))
         cmd_pub.publish(m)
         spin_for(0.2)
     elif "data" in a:

@@ -15,7 +15,7 @@ RUN git clone --branch "${VISION_INTERFACES_TAG}" --depth 1 \
         --install-base install --merge-install \
     && rm -rf build log src
 ENV VISION_INTERFACES_SETUP=/opt/vision_interfaces/install/setup.bash
-ARG PIPELINE_SCHEDULER_TAG="v0.1.1"
+ARG PIPELINE_SCHEDULER_TAG="v0.2.0-rc1"
 RUN git clone --branch "${PIPELINE_SCHEDULER_TAG}" --depth 1 \
         https://github.com/ycpss91255-lab/pipeline_scheduler.git \
         /opt/pipeline_scheduler/src/pipeline_scheduler \
