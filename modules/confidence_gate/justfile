@@ -1,4 +1,4 @@
-git_tag := shell('b=$(git symbolic-ref -q --short HEAD 2>/dev/null || git rev-parse -q --short HEAD 2>/dev/null) && printf %s "$b" | tr -c "A-Za-z0-9_.-" "-" | sed "s/^[.-]*//" | cut -c1-100 || true')
+git_tag := shell('sh "$1" "$2"', repo / "script/image_tag.sh", justfile_directory())
 image := "vision_segmentation-confidence_gate:devel" + if git_tag == "" { "" } else { "-" + git_tag }
 test_image := "vision_segmentation-confidence_gate:test" + if git_tag == "" { "" } else { "-" + git_tag }
 repo := justfile_directory() / ".." / ".."
