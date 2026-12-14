@@ -165,6 +165,21 @@ it_check_valid() {
   [ "${status}" -eq 0 ]
 }
 
+@test "tags follow the justfile's repo, not the working directory" {
+  local d var jf v w w_v
+  d="$(it_repo wd feat/alpha)"
+  w="${BATS_TEST_TMPDIR}/wd/elsewhere"
+  mkdir -p "${w}"
+  for var in spec_image image test_image; do
+    jf="${d}/$(it_justfile "${var}")"
+    v="$(it_eval "${d}" "${var}")"
+    w_v="$(just --justfile "${jf}" --working-directory "${w}" --evaluate "${var}")"
+    echo "${var}: justfile dir=${v} elsewhere=${w_v}"
+    [ "${v}" = "${w_v}" ] || vs_fail "${var} changes with the working directory"
+    [[ "${v}" == *feat-alpha ]] || vs_fail "${var} lacks the branch: ${v}"
+  done
+}
+
 @test "manual override wins for every tag (just --evaluate var=x var)" {
   local d var v
   d="$(it_repo o feat/alpha)"
