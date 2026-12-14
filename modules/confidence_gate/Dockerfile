@@ -1,5 +1,6 @@
 ARG BASE_IMAGE="ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base"
 ARG TEST_TOOLS_IMAGE="ghcr.io/ycpss91255-lab/test-tools:v0.43.0-rc9"
+ARG RUNTIME_IMAGE="ros:humble-ros-base"
 
 # hadolint ignore=DL3006
 FROM ${BASE_IMAGE} AS devel
@@ -34,3 +35,34 @@ COPY --from=test-tools-stage /opt/bats /opt/bats
 COPY --from=test-tools-stage /usr/lib/bats /usr/lib/bats
 RUN ln -sf /opt/bats/bin/bats /usr/local/bin/bats
 ENV BATS_LIB_PATH="/usr/lib/bats"
+
+FROM devel AS builder
+COPY core/ /opt/confidence_gate/src/core/
+COPY ros/ /opt/confidence_gate/src/ros/
+COPY config/ /opt/confidence_gate/src/config/
+COPY schema/ /opt/confidence_gate/src/schema/
+COPY launch/ /opt/confidence_gate/src/launch/
+COPY Cargo.toml Cargo.lock /opt/confidence_gate/src/
+RUN cd /opt/confidence_gate \
+    && source /opt/ros/humble/setup.bash \
+    && source "${VISION_INTERFACES_SETUP}" \
+    && source "${PIPELINE_SCHEDULER_SETUP}" \
+    && colcon build --base-paths src --packages-up-to confidence_gate_ros \
+        --install-base install --merge-install \
+    && rm -rf install/share/confidence_gate_ros/rust
+
+# hadolint ignore=DL3006
+FROM ${RUNTIME_IMAGE} AS runtime
+COPY --from=builder /opt/vision_interfaces/install /opt/vision_interfaces/install
+COPY --from=builder /opt/pipeline_scheduler/install /opt/pipeline_scheduler/install
+COPY --from=builder /opt/confidence_gate/install /opt/confidence_gate/install
+ENV CONFIDENCE_GATE_SETUP=/opt/confidence_gate/install/setup.bash
+
+FROM runtime AS runtime-test
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+COPY --from=test-tools-stage /opt/bats /opt/bats
+COPY --from=test-tools-stage /usr/lib/bats /usr/lib/bats
+RUN ln -sf /opt/bats/bin/bats /usr/local/bin/bats
+ENV BATS_LIB_PATH="/usr/lib/bats"
+COPY test/bats/runtime/ /runtime_test/
+RUN bats --print-output-on-failure /runtime_test/
