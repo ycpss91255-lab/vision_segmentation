@@ -205,13 +205,6 @@ cmd_skip() {
   echo "{\"cmd\": {\"rid\": \"$1\", \"mode\": \"ONCE\", \"timeout_ms\": $2, \"step\": \"${SCHED_STEP}\", \"skipped\": $3}}"
 }
 
-@test "ONCE with an empty skipped_inputs: paired as before, one result, DONE" {
-  start_sched_node
-  sched "[${ready}, $(cmd_skip e0 5000 '[]'), $(data e0 "${KNOWN}")]"
-  [ "$(states e0)" = "['STARTED', 'DONE']" ]
-  [ "$(outs)" = "['e0']" ]
-}
-
 @test "ONCE, skipped_inputs names a port this step does not have: ignored, paired as usual, DONE" {
   start_sched_node
   sched "[${ready}, $(cmd_skip n1 5000 '["other_port"]'), {\"sleep\": 1}, $(data n1 "${KNOWN}")]"

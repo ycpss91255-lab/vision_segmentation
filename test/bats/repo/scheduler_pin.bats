@@ -27,7 +27,8 @@ if len(pkgs) == 1:
     lock = m.group(1) if m else ""
 print("lock", lock)
 
-text = open(dockerfile, encoding="utf-8").read().replace("\\\n", " ")
+with open(dockerfile, encoding="utf-8") as f:
+    text = f.read().replace("\\\n", " ")
 args = {}
 clone = []
 for line in text.splitlines():
@@ -80,7 +81,7 @@ sp_run() { run sp_check "$1/Cargo.toml" "$1/Cargo.lock" "$1/Dockerfile"; echo "$
   [ "${output}" = "$(printf 'cargo %s\nlock %s\ndocker %s' "${SP_WANT}" "${SP_WANT}" "${SP_WANT}")" ]
 }
 
-@test "反例：三處改成同一版時檢查通過" {
+@test "三處改成同一個其他版本時檢查通過" {
   d="$(sp_copy same)"
   sp_set_cargo "${d}" v9.9.9
   sp_set_lock "${d}" v9.9.9
