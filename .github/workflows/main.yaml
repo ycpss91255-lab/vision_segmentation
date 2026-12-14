@@ -48,6 +48,23 @@ jobs:
       merge_group_same_repo: ${{ needs.merge-group-trust.outputs.same_repo }}
       platforms: linux/amd64,linux/arm64
 
+  call-publish:
+    needs: call-docker-build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [confidence_gate]
+    permissions:
+      contents: read
+      packages: write
+    uses: ycpss91255-lab/base/.github/workflows/publish-worker.yaml@v0.43.0-rc9
+    with:
+      image_name: ${{ matrix.module }}
+      context_path: modules/${{ matrix.module }}
+      target: runtime
+      platforms: linux/amd64,linux/arm64
+
   gate:
     name: gate
     if: always()
