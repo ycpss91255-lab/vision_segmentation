@@ -4,7 +4,7 @@ setup() {
   load test_helper
 }
 
-SP_WANT="v0.2.0-rc1"
+SP_WANT="v0.2.0-rc2"
 SP_REPO="https://github.com/ycpss91255-lab/pipeline_scheduler"
 
 sp_tags() {
