@@ -1,4 +1,5 @@
-spec_image := "vision_segmentation-spec"
+git_tag := shell('sh "$1" "$2"', justfile_directory() / "script/image_tag.sh", justfile_directory())
+spec_image := "vision_segmentation-spec" + if git_tag == "" { "" } else { ":" + git_tag }
 test_tools_image := "ghcr.io/ycpss91255-lab/test-tools:" + trim(read(justfile_directory() / ".base/.version"))
 
 spec-image:
