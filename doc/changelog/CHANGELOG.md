@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.1.0-rc1] - 2026-12-14
+
 ### Added
 
 - Rust confidence gate core (`modules/confidence_gate/core/`, crate `confidence_gate_core`, no ROS dependency): confidence threshold, selection mode (all / best / top N), COCO RLE and bbox per kept instance, typed `MaskError` / `ConfigError` (#21). See `modules/confidence_gate/core/README.md`.
@@ -36,3 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `sam_manager_msgs` ROS 2 interface package (`SegmentFromReference.srv`, `MaskRLE.msg`) — interfaces now live in `vision_interfaces` (D23) (#19).
 - Old colcon / pytest CI `build` job (`ros:humble-ros-base` container) — replaced by the `gate` check of `main.yaml` (#19, #21).
 - ADRs 0001–0004 (`docs/adr/`) and `doc/test/TEST.md`, which described the Python implementation (#19).
+
+[Unreleased]: https://github.com/ycpss91255-lab/vision_segmentation/compare/v0.1.0-rc1...HEAD
+[v0.1.0-rc1]: https://github.com/ycpss91255-lab/vision_segmentation/releases/tag/v0.1.0-rc1
