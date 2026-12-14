@@ -29,7 +29,7 @@ ids() { json_get "${GOT}" '[i["id"] for i in m["instances"]]'; }
 
 @test "colcon builds confidence_gate_ros with executable confidence_gate" {
   require_build
-  run ros2 pkg executables "${PKG}"
+  run timeout --kill-after=5 60 ros2 pkg executables "${PKG}"
   echo "${output}"
   [ "${status}" -eq 0 ]
   grep -qx "${PKG} ${EXE}" <<<"${output}"

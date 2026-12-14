@@ -78,7 +78,7 @@ require_build() {
 
 repo_params() {
   local f
-  f="$(ros2 pkg prefix --share "${PKG}" 2>/dev/null)/config/confidence_gate.param.yaml"
+  f="$(timeout --kill-after=5 60 ros2 pkg prefix --share "${PKG}" 2>/dev/null)/config/confidence_gate.param.yaml"
   [[ -f "${f}" ]] || { echo "not installed: ${f}" >&2; return 1; }
   echo "${f}"
 }
@@ -230,15 +230,15 @@ node_topics() {
 }
 
 wait_for_endpoints() {
-  local info=""
+  local info="" deadline=$((SECONDS + 30))
   SUBS="" PUBS=""
-  for _ in $(seq 1 15); do
+  while ((SECONDS < deadline)); do
     if ! kill -0 "${NODE_PID}" 2>/dev/null; then
       echo "node exited early"
       dump_node_log
       return 1
     fi
-    info="$(ros2 node info --no-daemon --spin-time 1 "${NODE}" 2>/dev/null)" || true
+    info="$(timeout --kill-after=2 10 ros2 node info --no-daemon --spin-time 1 "${NODE}" 2>/dev/null)" || true
     SUBS="$(node_topics Subscribers "${info}")"
     PUBS="$(node_topics Publishers "${info}")"
     [[ -n "${SUBS}" && -n "${PUBS}" ]] && return 0

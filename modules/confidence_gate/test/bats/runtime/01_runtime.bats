@@ -48,7 +48,7 @@ teardown() {
 @test "no Rust source or Cargo file under the confidence_gate_ros prefix" {
   rt_env
   local prefix hits
-  prefix="$(ros2 pkg prefix "${PKG}")"
+  prefix="$(timeout --kill-after=5 60 ros2 pkg prefix "${PKG}")"
   hits="$(find "${prefix}" \( -name '*.rs' -o -name 'Cargo.*' \) -print)"
   echo "${hits}"
   [ -z "${hits}" ]
@@ -69,7 +69,7 @@ teardown() {
   rt_env
   local p
   for p in "${PKG}" vision_interfaces pipeline_scheduler_msgs; do
-    run ros2 pkg prefix "${p}"
+    run timeout --kill-after=5 60 ros2 pkg prefix "${p}"
     echo "${p}: ${output}"
     [ "${status}" -eq 0 ]
   done
@@ -77,7 +77,7 @@ teardown() {
 
 @test "confidence_gate_ros has the executable confidence_gate" {
   rt_env
-  run ros2 pkg executables "${PKG}"
+  run timeout --kill-after=5 60 ros2 pkg executables "${PKG}"
   echo "${output}"
   [ "${status}" -eq 0 ]
   grep -qx "${PKG} ${EXE}" <<<"${output}"
@@ -86,7 +86,7 @@ teardown() {
 @test "the launch file and the param file are installed in the package share" {
   rt_env
   local share
-  share="$(ros2 pkg prefix --share "${PKG}")"
+  share="$(timeout --kill-after=5 60 ros2 pkg prefix --share "${PKG}")"
   echo "share: ${share}"
   [ -f "${share}/launch/confidence_gate.launch.xml" ]
   [ -f "${share}/config/confidence_gate.param.yaml" ]
@@ -95,7 +95,7 @@ teardown() {
 @test "the confidence_gate executable resolves every shared library" {
   rt_env
   local exe
-  exe="$(ros2 pkg prefix "${PKG}")/lib/${PKG}/${EXE}"
+  exe="$(timeout --kill-after=5 60 ros2 pkg prefix "${PKG}")/lib/${PKG}/${EXE}"
   [ -x "${exe}" ] || { echo "not executable: ${exe}"; false; }
   run ldd "${exe}"
   echo "${output}"
@@ -106,7 +106,7 @@ teardown() {
 @test "the executables are release builds without debug info" {
   rt_env
   local dir exe secs
-  dir="$(ros2 pkg prefix "${PKG}")/lib/${PKG}"
+  dir="$(timeout --kill-after=5 60 ros2 pkg prefix "${PKG}")/lib/${PKG}"
   for exe in "${dir}"/*; do
     secs="$(rt_elf_sections "${exe}")" || { echo "not ELF: ${exe}"; return 1; }
     if grep -x '\.debug_info' <<<"${secs}"; then
@@ -124,7 +124,7 @@ teardown() {
   LAUNCH_PID=$!
   for _ in $(seq 1 30); do
     kill -0 "${LAUNCH_PID}" 2>/dev/null || break
-    if ros2 node list --no-daemon 2>/dev/null | grep -qx /confidence_gate; then
+    if timeout --kill-after=2 10 ros2 node list --no-daemon 2>/dev/null | grep -qx /confidence_gate; then
       up=1
       break
     fi
