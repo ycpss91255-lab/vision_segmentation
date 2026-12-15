@@ -47,6 +47,8 @@ jobs:
       context_path: modules/${{ matrix.module }}
       merge_group_same_repo: ${{ needs.merge-group-trust.outputs.same_repo }}
       platforms: linux/amd64,linux/arm64
+      build_args: |
+        RUNTIME_IMAGE=ros:humble-ros-core
 
   call-publish:
     needs: call-docker-build
