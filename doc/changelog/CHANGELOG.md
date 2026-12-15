@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `just e2e` checks confidence_gate ONCE requests with synthetic data in the runtime image, including skipped input (#49).
 - `script/lint/param_schema.py` (run through `param_schema.sh`) supports `"format": "finite"`: a field marked with it fails on NaN, `.inf` and `-.inf` (ros_node-rs template v0.1.0-rc2) (#45).
 - Repo specs check that every foreground `ros2` call in the bats / bash tests runs under `timeout --kill-after`, that the node specs' `docker run` uses `--ipc private`, and that each module's `lint` recipe runs `cargo clippy -- -D warnings` (#45).
 - Node specs: a second SIGINT during shutdown and a `ros2 launch` Ctrl-C end the node cleanly; `wait_for_endpoints` returns within its overall limit when `ros2` hangs (#45).

@@ -38,6 +38,8 @@ CI の `gate` job が同じ 2 つのコマンドを実行します。
 
 `gate` は `main` ruleset で唯一の必須 check で、merge queue もこれを待ちます。名前は `.github/required-checks` で宣言されています。名前を変えるときは、このファイルと workflow を両方変更してください。テストが両者を照合します。
 
+`just e2e` は confidence_gate の runtime イメージをビルドし、隔離したコンテナ内で `example/` の合成データを使って ONCE を 2 回実行します。しきい値による絞り込み、RLE、境界ボックス、状態遷移を検証し、スケジューラが segmentation をスキップすると出力なしで失敗することも確認します。`example/expected.json` と項目ごとに比較し（浮動小数点数の絶対許容誤差は `1e-6`、その他は完全一致）、最後に `E2E PASS` または `E2E FAIL`（終了コードは非ゼロ）を表示します。`E2E_EXPECTED` で別の期待値ファイルを指定できます。`E2E_ACTUAL` を指定するとノードを起動せずに保存済みの JSON を比較します。
+
 ## ライセンス
 
 Apache-2.0。[LICENSE](../LICENSE) を参照してください。
