@@ -10,8 +10,12 @@ test *args: spec-image
     #!/usr/bin/env bash
     set -uo pipefail
     rc=0
+    git_args=()
+    if gd=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+        git_args=(-v "$gd:$gd:ro" -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src)
+    fi
     docker run --rm -u "$(id -u):$(id -g)" -v "{{justfile_directory()}}:/src:ro" -e VS_SRC=/src \
-        {{spec_image}} bats --print-output-on-failure "$@" /src/test/bats/repo || rc=$?
+        "${git_args[@]}" {{spec_image}} bats --print-output-on-failure "$@" /src/test/bats/repo || rc=$?
     for j in modules/*/justfile; do
         [ -f "$j" ] || continue
         echo "== $(dirname "$j"): just test"
