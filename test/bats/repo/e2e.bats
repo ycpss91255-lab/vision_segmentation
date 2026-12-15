@@ -120,3 +120,18 @@ PY
   [ "${good_status}" -eq 0 ]
   [ "${good_output##*$'\n'}" = "E2E PASS" ]
 }
+
+@test "just e2e 比對中收到 SIGTERM 時回傳非零且最後一行為 E2E FAIL" {
+  bats_require_minimum_version 1.5.0
+  export E2E_ACTUAL="${VS_SRC}/example/expected.json"
+  export E2E_EXPECTED="${E2E_ACTUAL}"
+  mkdir -p "${BATS_TEST_TMPDIR}/script/e2e"
+  cat >"${BATS_TEST_TMPDIR}/script/e2e/compare.sh" <<'SH'
+kill -TERM "$PPID" && touch term-sent
+SH
+  run --separate-stderr just --justfile "${VS_SRC}/justfile" --working-directory "${BATS_TEST_TMPDIR}" e2e
+  echo "結束碼 ${status}"
+  [ -f "${BATS_TEST_TMPDIR}/term-sent" ]
+  [ "${status}" -ne 0 ]
+  [ "${output##*$'\n'}" = "E2E FAIL" ]
+}
