@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Root `just test` in a git worktree: the spec container now gets the git common directory (read-only, same absolute path), so `git ls-files` works and the repo specs no longer fail with git exit code 128 (#52).
 - `confidence_gate` no longer installs its signal handlers with `SA_RESETHAND`: a second SIGINT during shutdown (e.g. `ros2 launch` Ctrl-C) no longer kills the node before it cleans up; it exits 0 (#45).
 - When the scheduler skips `segmentation`, the FAILED detail of `confidence_gate` reads `input 'segmentation' unavailable: skipped by scheduler or missing` instead of the misleading `missing although paired` (#42).
 
