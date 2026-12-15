@@ -37,3 +37,25 @@ lint: spec-image
         just --justfile "$j" --working-directory "$(dirname "$j")" lint || rc=$?
     done
     exit "$rc"
+
+e2e:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap 'if (( $? )); then echo "E2E FAIL"; else echo "E2E PASS"; fi' EXIT
+    expected="${E2E_EXPECTED:-example/expected.json}"
+    if [[ -n "${E2E_ACTUAL:-}" && -f /.dockerenv ]]; then
+        sh script/e2e/compare.sh "$expected" "$E2E_ACTUAL"
+        exit
+    fi
+    args=(--rm --network none --ipc private -u "$(id -u):$(id -g)" -e HOME=/tmp
+          -v "$PWD/script/e2e:/e2e:ro" -v "$PWD/example:/example:ro" -w /
+          --mount "type=bind,src=$(realpath "$expected"),dst=/expected.json,readonly")
+    if [[ -n "${E2E_ACTUAL:-}" ]]; then
+        just spec-image >/dev/null
+        docker run "${args[@]}" --mount "type=bind,src=$(realpath "$E2E_ACTUAL"),dst=/actual.json,readonly" \
+            {{spec_image}} sh /e2e/compare.sh /expected.json /actual.json
+    else
+        image="vision_segmentation-confidence_gate:runtime{{if git_tag == "" { "" } else { "-" + git_tag }}}"
+        docker build -q --target runtime --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -t "$image" modules/confidence_gate >/dev/null
+        docker run "${args[@]}" -e ROS_DOMAIN_ID=201 -e ROS_LOCALHOST_ONLY=1 "$image" bash /e2e/run.sh
+    fi
