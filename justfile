@@ -41,10 +41,12 @@ lint: spec-image
 e2e:
     #!/usr/bin/env bash
     set -euo pipefail
-    trap 'if (( $? )); then echo "E2E FAIL"; else echo "E2E PASS"; fi' EXIT
+    ok=0
+    trap 'if (( ok )); then echo "E2E PASS"; else echo "E2E FAIL"; fi' EXIT
     expected="${E2E_EXPECTED:-example/expected.json}"
     if [[ -n "${E2E_ACTUAL:-}" && -f /.dockerenv ]]; then
         sh script/e2e/compare.sh "$expected" "$E2E_ACTUAL"
+        ok=1
         exit
     fi
     args=(--rm --network none --ipc private -u "$(id -u):$(id -g)" -e HOME=/tmp
@@ -59,3 +61,4 @@ e2e:
         docker build -q --target runtime --build-arg TEST_TOOLS_IMAGE={{test_tools_image}} -t "$image" modules/confidence_gate >/dev/null
         docker run "${args[@]}" -e ROS_DOMAIN_ID=201 -e ROS_LOCALHOST_ONLY=1 "$image" bash /e2e/run.sh
     fi
+    ok=1
