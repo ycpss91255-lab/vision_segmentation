@@ -117,13 +117,60 @@ has_event() {
   [ -z "${missing}" ] || vs_fail "missing in: ${missing}"
 }
 
-@test "workflows do not mention colcon / rosdep / pytest / ros:humble containers" {
+@test "workflow 全文不得出現 colcon、rosdep 或 pytest" {
   local word hits all=""
-  for word in colcon rosdep pytest 'ros:humble'; do
+  for word in colcon rosdep pytest; do
     hits="$(grep -rnF -- "${word}" "${WF_DIR}" 2>/dev/null || true)"
     [ -z "${hits}" ] || all+="${word}:"$'\n'"${hits}"$'\n'
   done
   [ -z "${all}" ] || vs_fail "${all}"
+}
+
+check_ros_containers() {
+  local values
+  values="$(yq '.jobs[] | (
+    (.container | select(tag == "!!str")),
+    .container.image,
+    .services[].image,
+    .steps[].run
+  ) | select(tag == "!!str")' "$1")" || return 1
+  if grep -F 'ros:humble' <<<"${values}"; then
+    vs_fail "${1##*/} 的容器映像或 run 指令含有 ros:humble"
+  fi
+}
+
+@test "workflow 的 job 容器、服務映像與 run 指令不得使用 ros:humble" {
+  local f
+  while IFS= read -r f; do
+    check_ros_containers "${f}"
+  done < <(vs_workflow_files)
+}
+
+@test "拒絕 container、services 映像與 docker run 中的 ros:humble" {
+  local f="${BATS_TEST_TMPDIR}/workflow.yaml" job
+  for job in \
+    'container: ros:humble-ros-core' \
+    'container: {image: ros:humble-ros-base}' \
+    'services: {node: {image: ros:humble-ros-core}}' \
+    'steps: [{run: docker run ros:humble-ros-core}]'; do
+    printf 'jobs:\n  test:\n    %s\n' "${job}" >"${f}"
+    run check_ros_containers "${f}"
+    echo "${job} ${output}"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"含有 ros:humble"* ]]
+  done
+}
+
+@test "允許 build_args 傳入 RUNTIME_IMAGE=ros:humble-ros-core" {
+  local f="${BATS_TEST_TMPDIR}/workflow.yaml"
+  cat >"${f}" <<'YAML'
+jobs:
+  build:
+    with:
+      build_args: |
+        RUNTIME_IMAGE=ros:humble-ros-core
+YAML
+  check_ros_containers "${f}"
 }
 
 @test "gate has timeout-minutes between 30 and 90" {
