@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Updated to ros_node-rs v0.1.0-rc3. The runtime entrypoint loads all three install trees on `ros:humble-ros-core`. The runtime tests check C typesupport for every ros-env package and shared libraries and symbol versions for every node ELF executable (#51).
 - Node specs run their container with `--ipc private`, so they do not share the host's `/dev/shm` (#45).
 - Every foreground `ros2` call in the node and runtime specs has a time limit (`timeout --kill-after`); `wait_for_endpoints` retries within a 30 s overall limit, each `ros2 node info` call bounded (#45).
 - README records the ros_node-rs template version (v0.1.0-rc2) (#45).
@@ -23,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `confidence_gate` now handles SIGINT and SIGTERM received before spinning starts and during subsequent spins (#51).
 - `confidence_gate` no longer installs its signal handlers with `SA_RESETHAND`: a second SIGINT during shutdown (e.g. `ros2 launch` Ctrl-C) no longer kills the node before it cleans up; it exits 0 (#45).
 - When the scheduler skips `segmentation`, the FAILED detail of `confidence_gate` reads `input 'segmentation' unavailable: skipped by scheduler or missing` instead of the misleading `missing although paired` (#42).
 

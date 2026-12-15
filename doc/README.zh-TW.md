@@ -27,7 +27,7 @@ ROS 2 node `confidence_gate`（套件 `confidence_gate_ros`）訂閱 `~/input/se
 
 ## 開發
 
-所有建置與測試都在 Docker 內執行（模組使用共用映像 `ros_node-rs:main-rust-base`），主機上不安裝任何東西。需要 `docker` 和 `just`。node 依循 ros_node-rs 範本 v0.1.0-rc2。node 規格測試的容器使用私有 IPC namespace（`--ipc private`），不共用主機的 `/dev/shm`。
+所有建置與測試都在 Docker 內執行（模組使用共用映像 `ros_node-rs:main-rust-base`），主機上不安裝任何東西。需要 `docker` 和 `just`。node 依循 ros_node-rs 範本 v0.1.0-rc3。執行階段映像以 `RUNTIME_IMAGE=ros:humble-ros-core` 為基底，進入點依序載入 `vision_interfaces`、`pipeline_scheduler` 與 `confidence_gate` 的安裝環境。node 規格測試的容器使用私有 IPC namespace（`--ipc private`），不共用主機的 `/dev/shm`。
 
 ```bash
 just test       # repo 規格測試（test/bats/repo），再跑各模組的 cargo test

@@ -27,7 +27,7 @@ ROS 2 node `confidence_gate`（パッケージ `confidence_gate_ros`）は `~/in
 
 ## 開発
 
-ビルドとテストはすべて Docker 内で実行します（モジュールは共有イメージ `ros_node-rs:main-rust-base` を使用）。ホストには何もインストールしません。`docker` と `just` が必要です。node は ros_node-rs テンプレート v0.1.0-rc2 に準拠しています。node 仕様テストのコンテナはプライベート IPC namespace（`--ipc private`）を使い、ホストの `/dev/shm` を共有しません。
+ビルドとテストはすべて Docker 内で実行します（モジュールは共有イメージ `ros_node-rs:main-rust-base` を使用）。ホストには何もインストールしません。`docker` と `just` が必要です。node は ros_node-rs テンプレート v0.1.0-rc3 に準拠しています。ランタイムイメージは `RUNTIME_IMAGE=ros:humble-ros-core` をベースにし、エントリーポイントで `vision_interfaces`、`pipeline_scheduler`、`confidence_gate` のインストール環境を順に読み込みます。node 仕様テストのコンテナはプライベート IPC namespace（`--ipc private`）を使い、ホストの `/dev/shm` を共有しません。
 
 ```bash
 just test       # repo 仕様テスト（test/bats/repo）、続いて各モジュールの cargo test
