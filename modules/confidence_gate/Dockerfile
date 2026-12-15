@@ -51,6 +51,8 @@ RUN cd /opt/confidence_gate \
         --install-base install --merge-install --cargo-args --release \
     && rm -rf install/share/confidence_gate_ros/rust
 
+RUN awk '/^pub mod / {print $3}' /opt/confidence_gate/build/*/release/build/ros-env-*/out/interfaces.rs | sort -u > /ros-env-packages
+
 # hadolint ignore=DL3006
 FROM ${RUNTIME_IMAGE} AS runtime
 RUN apt-get update \
@@ -63,10 +65,15 @@ COPY --from=builder /opt/pipeline_scheduler/install /opt/pipeline_scheduler/inst
 COPY --from=builder /opt/confidence_gate/install /opt/confidence_gate/install
 ENV CONFIDENCE_GATE_SETUP=/opt/confidence_gate/install/setup.bash
 
+COPY --chmod=0755 script/entrypoint.sh /entrypoint.sh
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["bash"]
+
 FROM runtime AS runtime-test
 COPY --from=test-tools-stage /opt/bats /opt/bats
 COPY --from=test-tools-stage /usr/lib/bats /usr/lib/bats
 RUN ln -sf /opt/bats/bin/bats /usr/local/bin/bats
 ENV BATS_LIB_PATH="/usr/lib/bats"
 COPY test/bats/runtime/ /runtime_test/
+COPY --from=builder /ros-env-packages /runtime_test/
 RUN bats --print-output-on-failure /runtime_test/

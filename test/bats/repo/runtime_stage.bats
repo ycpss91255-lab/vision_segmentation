@@ -39,7 +39,7 @@ for line in lines:
         rest = [w for w in words[1:] if not w.startswith("--")]
         base = re.sub(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?", lambda m: args.get(m.group(1), m.group(0)), rest[0])
         name = rest[2] if len(rest) >= 3 and rest[1].upper() == "AS" else f"#{len(stages)}"
-        stages.append({"name": name, "base": base, "body": []})
+        stages.append({"name": name, "source": rest[0], "base": base, "body": []})
     elif stages:
         stages[-1]["body"].append(line)
 
@@ -52,7 +52,8 @@ for s in stages:
         chain.append(base)
         seen.add(base)
         base = by_name[base]["base"]
-    print("STAGE", s["name"], "FROM", s["base"], "CHAIN", ",".join(chain), "ROOT", base)
+    source = by_name[chain[-1]]["source"]
+    print("STAGE", s["name"], "FROM", s["base"], "CHAIN", ",".join(chain), "ROOT", base, "SOURCE", source)
     for b in s["body"]:
         print("BODY", s["name"], b)
 PY
@@ -79,6 +80,10 @@ rs_check_dockerfile() {
     { vs_fail "${df}: runtime is built on devel (chain ${chain})"; return 1; }
   [ "${root}" != "${SHARED_IMAGE}" ] ||
     { vs_fail "${df}: runtime starts from the Rust toolchain image ${root}"; return 1; }
+  [ "$(rs_field "${rt}" SOURCE)" = '${RUNTIME_IMAGE}' ] ||
+    { vs_fail "${df} 的 runtime 未以 RUNTIME_IMAGE 為基底"; return 1; }
+  [[ "${root}" =~ ^ros:[a-z]+-ros-core$ ]] ||
+    { vs_fail "${df} 的 RUNTIME_IMAGE 預設值須為 ros-core"; return 1; }
   [ "$(rs_field "${rtt}" FROM)" = runtime ] ||
     { vs_fail "${df}: runtime-test is not FROM runtime"; return 1; }
   body="$(rs_body "${g}" runtime-test)"
@@ -198,6 +203,7 @@ RS_GOOD_TEST=(
     [runtime_via_builder]='FROM builder AS runtime|FROM runtime AS runtime-test|COPY test/bats/runtime/ /t/|RUN bats /t'
     [runtime_on_rust_base]='FROM ${BASE_IMAGE} AS runtime|FROM runtime AS runtime-test|COPY test/bats/runtime/ /t/|RUN bats /t'
     [runtime_on_rust_base_literal]='FROM ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base AS runtime|FROM runtime AS runtime-test|COPY test/bats/runtime/ /t/|RUN bats /t'
+    [literal_ros]='FROM ros:humble-ros-core AS runtime|FROM runtime AS runtime-test|COPY test/bats/runtime/ /t/|RUN bats /t'
     [test_not_from_runtime]='FROM ${RUNTIME_IMAGE} AS runtime|FROM ${RUNTIME_IMAGE} AS runtime-test|COPY test/bats/runtime/ /t/|RUN bats /t'
     [test_without_suite]='FROM ${RUNTIME_IMAGE} AS runtime|FROM runtime AS runtime-test|RUN bats /t'
     [test_without_bats]='FROM ${RUNTIME_IMAGE} AS runtime|FROM runtime AS runtime-test|COPY test/bats/runtime/ /t/|RUN true'
@@ -233,4 +239,84 @@ RS_GOOD_TEST=(
   run rs_check_justfile "${d}/justfile"
   echo "ok: ${output}"
   [ "${status}" -eq 0 ]
+}
+
+@test "runtime 從 builder 複製 install tree 並設定 entrypoint" {
+  local m graph body
+  for m in $(vs_modules); do
+    graph="$(rs_graph "${VS_SRC}/modules/${m}/Dockerfile")"
+    body="$(rs_body "${graph}" runtime)"
+    echo "${body}"
+    grep -Eq '^COPY .*--from=builder +[^ ]*/install/? ' <<<"${body}"
+    grep -Eq '^ENTRYPOINT +\[ *"[^"]+"' <<<"${body}"
+  done
+}
+
+rs_check_smoke() {
+  local dir="$1" body="$2" check="$3" src dst file
+  while read -r src dst; do
+    grep -Eq "^RUN +(.*&& +)?bats +(-[^ ]+ +)*${dst%/}/? *$" <<<"${body}" || continue
+    if [[ "${check}" == ros-env ]]; then
+      grep -Eq "^COPY .*--from=builder +/ros-env-packages +${dst%/}/(ros-env-packages)? *$" <<<"${body}" || continue
+    fi
+    for file in "${dir}/${src%/}"/*.bats; do
+      [[ -f "${file}" ]] || continue
+      case "${check}" in
+        ros-env)
+          grep -q 'ros-env-packages' "${file}" &&
+            grep -q '__rosidl_typesupport_c\.so' "${file}" && return 0
+          ;;
+        node-ldd)
+          grep -q 'ldd ' "${file}" &&
+            grep -q '7f 45 4c 46' "${file}" &&
+            grep -q 'not found' "${file}" && return 0
+          ;;
+      esac
+    done
+  done < <(awk '$1 == "COPY" && $2 ~ /^test\/bats\// {print $2, $NF}' <<<"${body}")
+  vs_fail "${dir} 的 runtime-test 未執行 ${check} 檢查"
+}
+
+@test "runtime-test 使用 builder 的 ros-env 套件清單檢查每個介面的 C typesupport" {
+  local m dir graph
+  for m in $(vs_modules); do
+    dir="${VS_SRC}/modules/${m}"
+    graph="$(rs_graph "${dir}/Dockerfile")"
+    grep -E '^RUN .*interfaces\.rs.*ros-env-packages' <<<"$(rs_body "${graph}" builder)"
+    rs_check_smoke "${dir}" "$(rs_body "${graph}" runtime-test)" ros-env
+  done
+}
+
+@test "runtime-test 用 ldd 檢查套件下所有 ELF 執行檔與缺少的符號版本" {
+  local m dir graph
+  for m in $(vs_modules); do
+    dir="${VS_SRC}/modules/${m}"
+    graph="$(rs_graph "${dir}/Dockerfile")"
+    rs_check_smoke "${dir}" "$(rs_body "${graph}" runtime-test)" node-ldd
+  done
+}
+
+rs_check_ros_image() {
+  local m graph distro
+  for m in $(vs_modules); do
+    graph="$(rs_graph "${VS_SRC}/modules/${m}/Dockerfile")"
+    distro="$(rs_body "${graph}" devel | sed -nE 's@.*source /opt/ros/([a-z]+)/setup.bash.*@\1@p' | sort -u)"
+    echo "${m} 使用 ROS ${distro}，RUNTIME_IMAGE=$1"
+    [[ "${distro}" =~ ^[a-z]+$ ]]
+    [ "$1" = "ros:${distro}-ros-core" ]
+  done
+}
+
+@test "setup.toml 明訂與 BASE_IMAGE 同一 ROS 版本的 RUNTIME_IMAGE" {
+  local image
+  image="$(yq -p toml -o yaml '.build.args[] | select(.key == "RUNTIME_IMAGE") | .value' "${VS_SRC}/setup.toml")"
+  rs_check_ros_image "${image}"
+}
+
+@test "CI build-worker 明訂與 BASE_IMAGE 同一 ROS 版本的 RUNTIME_IMAGE" {
+  local job image
+  job="$(vs_build_worker_jobs "${MAIN_WF}")"
+  [ -n "${job}" ]
+  image="$(yq ".jobs.\"${job}\".with.build_args // \"\"" "${MAIN_WF}" | sed -nE 's/^ *RUNTIME_IMAGE=([^ ]+) *$/\1/p')"
+  rs_check_ros_image "${image}"
 }
