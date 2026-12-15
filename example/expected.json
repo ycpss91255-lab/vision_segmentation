@@ -1,0 +1,23 @@
+{
+  "once": {
+    "request_id": "r1",
+    "gated": [
+      {"instances": [
+        {"instance_id": 1, "confidence": 0.9, "rle": "231", "bbox": [1, 0, 2, 2, false]},
+        {"instance_id": 3, "confidence": 0.5, "rle": "6", "bbox": [0, 0, 0, 0, false]}
+      ]}
+    ],
+    "step_status": [
+      {"state": "STARTED", "detail": ""},
+      {"state": "DONE", "detail": ""}
+    ]
+  },
+  "skipped": {
+    "request_id": "r2",
+    "gated": [],
+    "step_status": [
+      {"state": "STARTED", "detail": ""},
+      {"state": "FAILED", "detail": "input 'segmentation' unavailable: skipped by scheduler or missing"}
+    ]
+  }
+}

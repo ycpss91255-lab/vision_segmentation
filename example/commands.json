@@ -1,0 +1,4 @@
+{
+  "once": {"request_id": "r1", "step": "confidence_gate", "mode": 1, "timeout_ms": 5000},
+  "skipped": {"request_id": "r2", "step": "confidence_gate", "mode": 1, "timeout_ms": 5000, "skipped_inputs": ["segmentation"]}
+}

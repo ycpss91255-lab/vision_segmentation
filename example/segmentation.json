@@ -1,0 +1,17 @@
+{
+  "header": {"request_id": "r1"},
+  "instances": [
+    {
+      "instance_id": 1, "confidence": 0.9,
+      "mask": {"height": 2, "width": 3, "encoding": "mono8", "step": 3, "data": [0, 255, 255, 0, 255, 0]}
+    },
+    {
+      "instance_id": 2, "confidence": 0.3,
+      "mask": {"height": 2, "width": 3, "encoding": "mono8", "step": 3, "data": [255, 0, 0, 0, 0, 0]}
+    },
+    {
+      "instance_id": 3, "confidence": 0.5,
+      "mask": {"height": 2, "width": 3, "encoding": "mono8", "step": 3, "data": [0, 0, 0, 0, 0, 0]}
+    }
+  ]
+}
