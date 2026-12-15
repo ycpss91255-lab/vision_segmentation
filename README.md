@@ -38,6 +38,8 @@ CI runs the same two commands in the `gate` job.
 
 `gate` is the only required check of the `main` ruleset, and the merge queue waits for it too. The name comes from `.github/required-checks`; to rename it, change both that file and the workflow, since the tests compare the two.
 
+`just e2e` builds the confidence_gate runtime image and runs two ONCE requests in an isolated container using synthetic data from `example/`. It checks filtering, RLE, bounding boxes and status transitions, including failure without output when the scheduler skips segmentation. It compares results with `example/expected.json` (absolute float tolerance `1e-6`, exact otherwise) and prints `E2E PASS` or `E2E FAIL` (nonzero exit). Set `E2E_EXPECTED` to use another reference file or `E2E_ACTUAL` to compare saved JSON without starting the node.
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).

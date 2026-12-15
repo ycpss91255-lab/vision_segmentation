@@ -38,6 +38,8 @@ CI 的 `gate` job 執行同樣兩個指令。
 
 `gate` 是 `main` ruleset 唯一的必要 check，merge queue 也等它。名稱來自 `.github/required-checks`；改名時要同時改這個檔案和 workflow，測試會比對兩者。
 
+`just e2e` 建置 confidence_gate runtime 映像，在隔離容器中以 `example/` 的合成資料執行兩次 ONCE。檢查門檻過濾、RLE、邊界框與狀態序列，並確認排程器略過 segmentation 時步驟失敗且沒有輸出。結果逐項比對 `example/expected.json`（浮點數絕對容差 `1e-6`，其餘完全相等），最後印出 `E2E PASS` 或 `E2E FAIL`（結束碼非零）。可用 `E2E_EXPECTED` 指定其他預期檔，或用 `E2E_ACTUAL` 指定已儲存的 JSON，只做比對，不啟動節點。
+
 ## 授權
 
 Apache-2.0，見 [LICENSE](../LICENSE)。
