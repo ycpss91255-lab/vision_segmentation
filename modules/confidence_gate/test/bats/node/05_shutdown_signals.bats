@@ -25,7 +25,7 @@ start_bin() {
   local params
   params="$(repo_params)" || return 1
   timeout --signal=INT --kill-after=5 120 \
-    "${NODE_BIN}" --ros-args -r __ns:=/t --params-file "${params}" \
+    "$@" "${NODE_BIN}" --ros-args -r __ns:=/t --params-file "${params}" \
     >"${NODE_LOG}" 2>&1 3>&- &
   NODE_PID=$!
 }
@@ -85,7 +85,7 @@ wait_group_gone() {
     }
     sleep 0.1
   done
-  echo "SIGINT 後 ${limit} 秒群組 ${pgid} 仍在執行："
+  echo "SIG${3:-INT} 後 ${limit} 秒群組 ${pgid} 仍在執行："
   ps -e -o pid=,pgid=,stat=,args= | awk -v g="${pgid}" '$2 == g'
   return 1
 }
@@ -151,4 +151,34 @@ wait_group_gone() {
     NODE_PID=""
     [ "${gone}" -eq 0 ] || { dump_node_log; false; }
   done
+}
+
+check_pre_spin_shutdown() {
+  require_build
+  local sig="$1" hook="${BATS_TEST_TMPDIR}/pre_spin_signal.so" gate="${BATS_TEST_TMPDIR}/spin"
+  local rc=0
+  cc -shared -fPIC -o "${hook}" "${CG_SRC}/../../test/fixtures/pre_spin_signal.c" -ldl
+  start_bin env LD_PRELOAD="${hook}" TEST_READY_FILE="${READY_FILE}" TEST_SIGNAL="${sig}" TEST_ALLOW_SPIN="${gate}"
+  wait_ready_file
+  for _ in $(seq 1 50); do
+    grep -q "spin 前已送出 SIG${sig}" "${NODE_LOG}" && break
+    sleep 0.1
+  done
+  grep -q "spin 前已送出 SIG${sig}" "${NODE_LOG}" || { dump_node_log; false; }
+  sleep 1
+  touch "${gate}"
+  wait_group_gone "${NODE_PID}" 10 "${sig}" || { dump_node_log; false; }
+  wait "${NODE_PID}" || rc=$?
+  NODE_PID=""
+  echo "節點結束碼：${rc}"
+  [ "${rc}" -eq 0 ]
+  [ ! -e "${READY_FILE}" ]
+}
+
+@test "spin 前收到 SIGINT：節點以 0 結束並刪除 ready 檔" {
+  check_pre_spin_shutdown INT
+}
+
+@test "spin 前收到 SIGTERM：節點以 0 結束並刪除 ready 檔" {
+  check_pre_spin_shutdown TERM
 }
